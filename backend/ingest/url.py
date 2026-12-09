@@ -36,17 +36,22 @@ def _resolve(host: str) -> list[str]:
     return [i[4][0] for i in socket.getaddrinfo(host, None)]
 
 
+_CGNAT = ipaddress.ip_network("100.64.0.0/10")
+
+
 def _bad_ip(addr: str) -> bool:
     ip = ipaddress.ip_address(addr.split("%")[0])
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
         ip = ip.ipv4_mapped
     return (
+        (ip.version == 4 and ip in _CGNAT) or
         ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast
         or ip.is_reserved or ip.is_unspecified
     )
 
 
-def _check(url: str) -> None:
+def _check(url: str) -> str:
+    """Validate url; resolve ONCE and return the validated IP to connect to."""
     p = urlparse(url)
     if p.scheme not in ("http", "https") or not p.hostname:
         raise _Blocked("Only http and https links can be read.")
@@ -64,6 +69,7 @@ def _check(url: str) -> None:
         raise _Blocked("Could not read this page (host not found).") from None
     if not addrs or any(_bad_ip(a) for a in addrs):
         raise _Blocked("This link cannot be read.")
+    return addrs[0].split("%")[0]
 
 
 def _is_ip(host: str) -> bool:
@@ -79,8 +85,23 @@ def _fetch(c: httpx.Client, url: str) -> tuple[str, bytes, str]:
     cap = max_bytes()
     deadline = time.monotonic() + DEADLINE_S
     for _ in range(MAX_HOPS + 1):
-        _check(url)
-        with c.stream("GET", url, headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT_S) as r:
+        ip = _check(url)
+        p = urlparse(url)
+        host = p.hostname
+        netloc = f"[{ip}]" if ":" in ip else ip
+        if p.port:
+            netloc += f":{p.port}"
+        pinned = p._replace(netloc=netloc).geturl()
+        host_hdr = f"[{host}]" if ":" in host else host
+        if p.port:
+            host_hdr += f":{p.port}"
+        with c.stream(
+            "GET",
+            pinned,
+            headers={"User-Agent": USER_AGENT, "Host": host_hdr},
+            extensions={"sni_hostname": host},
+            timeout=TIMEOUT_S,
+        ) as r:
             if r.is_redirect:
                 loc = r.headers.get("location")
                 if not loc:

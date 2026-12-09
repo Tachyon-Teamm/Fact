@@ -304,7 +304,7 @@ def test_ssrf_redirect_to_metadata_blocked():
 
     out = url.read_url("https://example.com/r", client=client_for(h))
     assert out.segments[0].seg_id == "error"
-    assert hits == ["https://example.com/r"]
+    assert hits == ["https://93.184.216.34/r"]
 
 
 def test_redirect_public_followed_and_max_hops():
@@ -363,3 +363,50 @@ def test_youtube_other_errors_mapped(monkeypatch):
     monkeypatch.setattr(youtube, "YouTubeTranscriptApi", Api)
     with pytest.raises(ValueError, match="transcript_unavailable"):
         youtube.read_youtube("https://youtu.be/dQw4w9WgXcQ")
+
+
+# ---------- DNS-rebinding pin ----------
+def test_request_pinned_to_validated_ip_with_host_and_sni():
+    seen = {}
+
+    def h(request):
+        seen["ip"] = request.url.host
+        seen["host"] = request.headers["host"]
+        seen["sni"] = request.extensions.get("sni_hostname")
+        seen["scheme"] = request.url.scheme
+        return _ok(request)
+
+    out = url.read_url("https://example.com/a?q=1", client=client_for(h))
+    assert out.segments[0].seg_id != "error"
+    assert seen == {"ip": "93.184.216.34", "host": "example.com", "sni": "example.com", "scheme": "https"}
+
+
+def test_ipv6_pinned_in_brackets(monkeypatch):
+    monkeypatch.setattr(url, "_resolve", lambda host: ["2606:2800:220:1::1"])
+    seen = {}
+
+    def h(request):
+        seen["ip"] = request.url.host
+        return _ok(request)
+
+    url.read_url("https://example.com:443/", client=client_for(h))
+    assert seen["ip"] == "2606:2800:220:1::1"
+
+
+def test_rebinding_second_resolution_never_used(monkeypatch):
+    answers = [["93.184.216.34"], ["169.254.169.254"]]
+    monkeypatch.setattr(url, "_resolve", lambda host: answers.pop(0) if len(answers) > 1 else answers[0])
+    ips = []
+
+    def h(request):
+        ips.append(request.url.host)
+        return _ok(request)
+
+    out = url.read_url("https://rebind.example/", client=client_for(h))
+    assert out.segments[0].seg_id != "error"
+    assert ips == ["93.184.216.34"]  # connected to the validated IP, not the later answer
+
+
+def test_cgnat_blocked():
+    out = url.read_url("http://100.64.1.1/", client=client_for(_ok))
+    assert out.segments[0].seg_id == "error"
