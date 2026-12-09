@@ -1,6 +1,7 @@
 """Bedrock Titan Text Embeddings V2 (512-d, normalized). Needs AWS creds; never called by tests."""
 import json
 import os
+import threading
 from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
@@ -8,14 +9,19 @@ import numpy as np
 MODEL_ID = "amazon.titan-embed-text-v2:0"
 DIM = 512
 _client = None
+_lock = threading.Lock()
 
 
 def _bedrock():
     global _client
-    if _client is None:
-        import boto3
-        _client = boto3.client("bedrock-runtime", region_name=os.environ.get("AWS_REGION", "us-east-1"))
-    return _client
+    with _lock:
+        if _client is None:
+            import boto3
+            from botocore.config import Config
+            cfg = Config(retries={"max_attempts": 5, "mode": "adaptive"}, connect_timeout=5, read_timeout=20)
+            _client = boto3.client("bedrock-runtime", region_name=os.environ.get("AWS_REGION", "us-east-1"),
+                                   config=cfg)
+        return _client
 
 
 def _one(text: str) -> list[float]:

@@ -94,3 +94,99 @@ def test_floor_tokens_drop_stopwords():
 def test_passages_not_mutated(idx):
     idx.search("malaria", 2)
     assert idx.passages[0].score == 0.0
+
+
+# ---- review fixes: get_index, threads, load fallbacks, build, shapes ----
+import threading
+
+from backend.search import build as build_mod
+from backend.search import index as index_mod
+
+
+@pytest.fixture
+def corpus(tmp_path, monkeypatch):
+    pf = tmp_path / "passages.jsonl"
+    pf.write_text("\n".join(mk(i, t).model_dump_json() for i, t in enumerate(TEXTS)) + "\n")
+    monkeypatch.setattr(index_mod, "PASSAGES_PATH", pf)
+    monkeypatch.setattr(index_mod, "VECTORS_PATH", tmp_path / "vectors.npy")
+    monkeypatch.setattr(build_mod, "PASSAGES_PATH", pf)
+    monkeypatch.setattr(build_mod, "VECTORS_PATH", tmp_path / "vectors.npy")
+    index_mod.set_default(None)
+    yield tmp_path
+    index_mod.set_default(None)
+
+
+def test_get_index_threads_all_get_same_index(corpus, monkeypatch):
+    orig = index_mod.load_passages
+
+    def slow(*a, **k):
+        import time
+        time.sleep(0.2)
+        return orig(*a, **k)
+    monkeypatch.setattr(index_mod, "load_passages", slow)
+    got = []
+    ts = [threading.Thread(target=lambda: got.append(index_mod.get_index())) for _ in range(8)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert len(got) == 8 and got[0] is not None and all(g is got[0] for g in got)
+
+
+def test_bad_passages_raises_then_retries(corpus):
+    good = index_mod.PASSAGES_PATH.read_text()
+    index_mod.PASSAGES_PATH.write_text("{not json\n")
+    with pytest.raises(RuntimeError):
+        index_mod.get_index()
+    index_mod.PASSAGES_PATH.write_text(good)
+    assert index_mod.get_index() is not None  # failure was not cached
+
+
+@pytest.mark.parametrize("arr", [np.zeros((25, 100), np.float32), np.zeros((3, 512), np.float32), None])
+def test_bad_vectors_fall_back_to_bm25(corpus, arr):
+    if arr is None:
+        (corpus / "vectors.npy").write_bytes(b"garbage")
+    else:
+        np.save(corpus / "vectors.npy", arr)
+    ix = index_mod.get_index()
+    assert ix is not None and ix.vectors is None
+    assert ix.search("malaria symptoms", 1)[0].passage_id == "p0"
+
+
+def test_missing_passages_returns_none(corpus):
+    index_mod.PASSAGES_PATH.unlink()
+    assert index_mod.get_index() is None
+
+
+def test_negative_k(idx):
+    assert idx.search("malaria", -1) == [] and idx.search("malaria", 0) == []
+
+
+def test_wrong_shape_embedder_falls_back(idx):
+    ix = Index(idx.passages, idx.vectors, lambda t: np.zeros((1, 7), np.float32))
+    assert ix.search("malaria symptoms", 1)[0].score == pytest.approx(1 / 61)
+
+
+def test_non_2d_vectors_rejected():
+    with pytest.raises(ValueError):
+        Index([mk(0, "a b")], np.zeros(5, np.float32), fake_embed)
+
+
+def test_build_vectors_refuses_mismatch(corpus, monkeypatch):
+    np.save(corpus / "vectors.npy", np.zeros((3, 512), np.float32))
+    monkeypatch.setattr("backend.search.embed.embed", lambda t: pytest.fail("must not embed"))
+    with pytest.raises(SystemExit):
+        build_mod.build_vectors()
+
+
+def test_build_vectors_atomic(corpus, monkeypatch):
+    monkeypatch.setattr("backend.search.embed.embed", lambda t: np.ones((len(t), 512), np.float32))
+    assert build_mod.build_vectors() == len(TEXTS)
+    assert np.load(corpus / "vectors.npy").shape == (len(TEXTS), 512)
+    assert not (corpus / "vectors.npy.tmp").exists()
+
+    def boom(t):
+        raise RuntimeError("throttled")
+    (corpus / "vectors.npy").unlink()
+    monkeypatch.setattr("backend.search.embed.embed", boom)
+    with pytest.raises(SystemExit):
+        build_mod.build_vectors()
+    assert not (corpus / "vectors.npy").exists()

@@ -29,13 +29,20 @@ def build_passages() -> int:
 
 def build_vectors() -> int:
     from backend.search.embed import embed
-    texts = [json.loads(line)["text"] for line in open(PASSAGES_PATH, encoding="utf-8") if line.strip()]
+    with open(PASSAGES_PATH, encoding="utf-8") as f:
+        texts = [json.loads(line)["text"] for line in f if line.strip()]
     if VECTORS_PATH.exists() and len(np.load(VECTORS_PATH, mmap_mode="r")) != len(texts):
         sys.exit("refusing: existing vectors.npy row count != passages.jsonl; delete it or rebuild passages consistently")
-    vecs = embed(texts)
+    try:
+        vecs = embed(texts)
+    except Exception as e:
+        sys.exit(f"embedding failed ({type(e).__name__}: {e}); nothing written, rerun --vectors")
     if vecs.shape != (len(texts), 512):
         sys.exit(f"unexpected embedding shape {vecs.shape}")
-    np.save(VECTORS_PATH, vecs.astype(np.float32))
+    tmp = VECTORS_PATH.with_name(VECTORS_PATH.name + ".tmp")
+    with open(tmp, "wb") as f:
+        np.save(f, vecs.astype(np.float32))
+    tmp.replace(VECTORS_PATH)  # only a complete file ever appears under the real name
     return len(texts)
 
 

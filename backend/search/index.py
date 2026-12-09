@@ -1,7 +1,7 @@
 """Hybrid index over the Official Corpus: BM25 + dense cosine, fused by RRF (ENGINE 4.2)."""
 import json
 import logging
-import re
+import threading
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +15,7 @@ CORPUS_DIR = Path(__file__).resolve().parents[2] / "data" / "corpus"
 PASSAGES_PATH = CORPUS_DIR / "passages.jsonl"
 VECTORS_PATH = CORPUS_DIR / "vectors.npy"
 
+DENSE_DIM = 512
 POOL = 50          # candidates taken from each retriever
 RRF_K = 60
 # Dense relevance floor: keep a passage only if cosine >= MIN_COS. A (tuned after the real
@@ -50,6 +51,12 @@ class Index:
         self.passages = passages
         self.vectors = vectors
         self.embedder = embedder
+        if vectors is not None:
+            if vectors.ndim != 2:
+                raise ValueError(f"vectors shape {vectors.shape}, expected 2-D")
+            norms = np.linalg.norm(vectors, axis=1)
+            norms[norms == 0] = 1
+            self._norms = norms
         self.bm25 = Bm25(passages)
         self._toks = [set(tokenize(p.text)) for p in passages]
 
@@ -66,20 +73,23 @@ class Index:
         if self.vectors is None or self.embedder is None:
             return None
         try:
-            q = np.asarray(self.embedder([query]), dtype=np.float32)[0]
+            q = np.asarray(self.embedder([query]), dtype=np.float32)
+            if q.shape != (1, self.vectors.shape[1]):
+                raise ValueError("bad embedding shape")
+            q = q[0]
         except Exception as e:  # never raise from search; query text is not logged
             log.warning("query embedding failed (%s); using BM25 only", type(e).__name__)
             return None
         n = np.linalg.norm(q)
         if n == 0:
             return []
-        norms = np.linalg.norm(self.vectors, axis=1)
-        norms[norms == 0] = 1
-        cos = (self.vectors @ q) / (norms * n)
+        cos = (self.vectors @ q) / (self._norms * n)
         order = np.argsort(-cos)[:POOL]
         return [int(i) for i in order if cos[i] >= MIN_COS]
 
     def search(self, query: str, k: int = 30) -> list[Passage]:
+        if k <= 0:
+            return []
         lists = [self._bm25_list(query)]
         dense = self._dense_list(query)
         if dense is not None:
@@ -87,41 +97,58 @@ class Index:
         return [self.passages[i].model_copy(update={"score": s}) for i, s in rrf(lists)[:k]]
 
 
-def load_passages(path: Path = PASSAGES_PATH) -> list[Passage]:
+def load_passages(path: Path | None = None) -> list[Passage]:
+    path = path or PASSAGES_PATH
     with open(path, encoding="utf-8") as f:
         return [Passage.model_validate_json(line) for line in f if line.strip()]
 
 
 _default: Index | None = None
 _loaded = False
+_lock = threading.Lock()
 
 
 def get_index() -> Index | None:
-    """Lazy, once-per-process default index. None if passages.jsonl is missing."""
+    """Lazy, once-per-process, thread-safe default index.
+
+    None if passages.jsonl is missing (cached). A bad passages.jsonl raises on this call and is
+    retried on the next. A bad vectors.npy (unreadable, wrong rows or width) falls back to BM25 only.
+    """
     global _default, _loaded
     if _loaded:
         return _default
-    _loaded = True
-    if not PASSAGES_PATH.exists():
-        log.warning("passages.jsonl missing; search returns nothing")
-        return None
-    passages = load_passages()
-    vectors, embedder = None, None
-    if VECTORS_PATH.exists():
-        v = np.load(VECTORS_PATH)
-        if len(v) == len(passages):
-            vectors = v
-            from backend.search.embed import embed
-            embedder = embed
+    with _lock:
+        if _loaded:
+            return _default
+        if not PASSAGES_PATH.exists():
+            log.warning("passages.jsonl missing; search returns nothing")
+            _default, _loaded = None, True
+            return None
+        try:
+            passages = load_passages()
+        except Exception as e:
+            raise RuntimeError(f"cannot load {PASSAGES_PATH.name}: {type(e).__name__}: {e}") from e
+        vectors, embedder = None, None
+        if VECTORS_PATH.exists():
+            try:
+                v = np.load(VECTORS_PATH)
+                if v.ndim != 2 or v.shape != (len(passages), DENSE_DIM):
+                    raise ValueError(f"shape {v.shape}")
+                vectors = v.astype(np.float32, copy=False)
+                from backend.search.embed import embed
+                embedder = embed
+            except Exception as e:
+                log.warning("vectors.npy unusable (%s); BM25 only", type(e).__name__)
+                vectors = None
         else:
-            log.warning("vectors.npy rows != passages; ignoring vectors (BM25 only)")
-    else:
-        log.warning("vectors.npy not found; BM25 only")
-    _default = Index(passages, vectors, embedder)
-    return _default
+            log.warning("vectors.npy not found; BM25 only")
+        _default = Index(passages, vectors, embedder)
+        _loaded = True  # last, so other threads never see a half-built state
+        return _default
 
 
 def set_default(index: Index | None) -> None:
     """Test hook: inject (or reset with None) the process-wide index."""
     global _default, _loaded
-    _default, _loaded = index, index is not None
+    with _lock:
+        _default, _loaded = index, index is not None
