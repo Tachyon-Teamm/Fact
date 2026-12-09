@@ -1,0 +1,8 @@
+{
+  "_owner": "C",
+  "_source": "PRODUCT §11, ENGINE §4.5. Domains match the host or any subdomain.",
+  "tiers": {"T1": 1.0, "T1b": 0.6, "CTX": 0.0},
+  "T1": ["gov.in", "nic.in", "pib.gov.in", "nppa.gov.in", "cdsco.gov.in", "mohfw.gov.in", "icmr.gov.in", "rbi.org.in", "sebi.gov.in", "mospi.gov.in", "data.gov.in", "indiacode.nic.in", "egazette.gov.in", "myscheme.gov.in", "janaushadhi.gov.in", "cbic.gov.in", "who.int", "un.org", "gov"],
+  "T1b": ["pubmed.ncbi.nlm.nih.gov", "ncbi.nlm.nih.gov"],
+  "CTX": ["wikipedia.org", "altnews.in", "boomlive.in", "factly.in", "thequint.com", "factchecker.in", "newschecker.in", "vishvasnews.com"]
+}

@@ -1,5 +1,7 @@
 # Brief A: Platform & Experience (App, APIs, Orchestration, AWS Hosting)
 
+> ⚠️ **Superseded for the hackathon:** use [../tasks/README.md](../tasks/README.md) and your file in `docs/tasks/`. This v3 brief stays for after the hackathon.
+
 > Prerequisites: [PRODUCT.md](../PRODUCT.md), [ARCHITECTURE.md](../ARCHITECTURE.md) §3–§6, §9–§13, §17, [DECISIONS.md](../DECISIONS.md), [00-overview.md](00-overview.md).
 
 ## Mission

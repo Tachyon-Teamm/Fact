@@ -82,7 +82,7 @@ This is the part that makes it a search engine rather than a search API with fil
 - **Index:**
   - **BM25** keyword index (`rank_bm25`)
   - **dense** embeddings (Bedrock Titan Text Embeddings V2, 512 dimensions)
-  - built offline into one file, `corpus/index.pkl`, in S3 and loaded into Lambda memory (a few thousand passages fit easily; no vector database needed for the hackathon)
+  - built offline into `data/corpus/passages.jsonl` + `data/corpus/vectors.npy` (committed to git, bundled into the Lambda, loaded into memory; BM25 is rebuilt at load time) (a few thousand passages fit easily; no vector database needed for the hackathon)
 - **Query:** BM25 top 50 + dense top 50, fused with **Reciprocal Rank Fusion** (`score = Σ 1/(60 + rank)`), keep the top 30.
 
 ### 4.3 Retriever B: live official web (fallback and freshness)

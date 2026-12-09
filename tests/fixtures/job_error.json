@@ -1,0 +1,7 @@
+{
+  "job_id": "sample-4",
+  "status": "error",
+  "steps": [],
+  "result": null,
+  "error": "We couldn't read that file. Try a clearer photo."
+}

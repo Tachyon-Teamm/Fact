@@ -1,0 +1,12 @@
+{
+  "_owner": "A",
+  "_note": "C picks the code; code fills {params}. Never LLM text (D-007, D-020). Portal URLs must be confirmed before the demo.",
+  "DONT_SHARE_REPORT": "Don't share this forward. The official source says otherwise.",
+  "CONSULT_DOCTOR": "This is not medical advice. Please consult a doctor.",
+  "NO_ACTION": "No action needed.",
+  "CHECK_OFFICIAL_PORTAL": "Check the official portal before acting.",
+  "CANNOT_VERIFY_TIPS": "We couldn't find an official source that settles this. Treat it with caution.",
+  "REFUND_THEN_NPPA": "Ask the pharmacy for a refund of ₹{amount}. If refused, complain to NPPA.",
+  "REFUND_THEN_LEGAL_METROLOGY": "Ask for a refund of ₹{amount}: you were charged above MRP. If refused, complain to Legal Metrology.",
+  "GST_DISPUTE": "GST was charged at {charged_rate}% instead of {official_rate}%. Ask for a corrected bill."
+}

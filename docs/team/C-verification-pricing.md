@@ -1,5 +1,7 @@
 # Brief C: Verification & Pricing (the Decision Engine)
 
+> ⚠️ **Superseded for the hackathon:** use [../tasks/README.md](../tasks/README.md) and your file in `docs/tasks/`. This v3 brief stays for after the hackathon.
+
 > Prerequisites: [PRODUCT.md](../PRODUCT.md), [ARCHITECTURE.md](../ARCHITECTURE.md) §8, §9, §11, §14, §17, [DECISIONS.md](../DECISIONS.md), [00-overview.md](00-overview.md).
 
 ## Mission

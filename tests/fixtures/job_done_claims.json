@@ -1,0 +1,103 @@
+{
+  "job_id": "sample-1",
+  "status": "done",
+  "steps": [
+    {
+      "name": "reading",
+      "detail": "Reading your input",
+      "done": true
+    },
+    {
+      "name": "searching",
+      "detail": "Searching official sources",
+      "done": true
+    }
+  ],
+  "result": {
+    "input_kind": "text",
+    "title": null,
+    "verdicts": [
+      {
+        "claim": {
+          "claim_id": "c1",
+          "text": "The Government of India gives Rs 5000 to every woman.",
+          "span": "Government is giving Rs 5000 to every woman",
+          "claim_type": "scheme",
+          "entities": [
+            "Government of India"
+          ],
+          "start_s": null,
+          "page": null
+        },
+        "label": "FALSE",
+        "confidence": 0.27,
+        "citations": [
+          {
+            "n": 1,
+            "url": "https://pib.gov.in/sample-fact-check",
+            "deep_link": "https://pib.gov.in/sample-fact-check#:~:text=No%20such%20scheme",
+            "domain": "pib.gov.in",
+            "publisher": "PIB Fact Check",
+            "title": "[SAMPLE] PIB Fact Check",
+            "quote": "[SAMPLE] No such scheme has been announced by the Government of India.",
+            "published_at": "2026-12-10T00:00:00Z",
+            "stance": "REFUTES",
+            "tier": "T1",
+            "snapshot_key": null
+          }
+        ],
+        "context_sources": [],
+        "reason_codes": [
+          "SAMPLE_DATA"
+        ],
+        "next_step": {
+          "code": "DONT_SHARE_REPORT",
+          "params": {
+            "official_url": "https://pib.gov.in/sample-fact-check"
+          },
+          "text": "Don't share this forward. Report it to PIB Fact Check."
+        },
+        "trace": {
+          "queries": [
+            "Rs 5000 every woman scheme",
+            "PIB fact check Rs 5000 women"
+          ],
+          "searched": {
+            "corpus": 30,
+            "web": 5,
+            "factcheck": 1
+          },
+          "kept": [
+            {
+              "n": 1,
+              "url": "https://pib.gov.in/sample-fact-check",
+              "tier": "T1",
+              "rerank": 0.81,
+              "stance": "REFUTES",
+              "quote_verified": true
+            }
+          ],
+          "rejected": [
+            {
+              "url": "https://example-blog.com/post",
+              "reason": "not_allowlisted"
+            }
+          ],
+          "scores": {
+            "S_sup": 0.0,
+            "S_ref": 0.9,
+            "W": 0.9,
+            "net": -1.0
+          }
+        }
+      }
+    ],
+    "charges": [],
+    "bill_meta": null,
+    "cost": {
+      "llm_calls": 0,
+      "est_usd": 0.0
+    }
+  },
+  "error": null
+}

@@ -1,0 +1,14 @@
+{
+  "_owner": "C",
+  "max_claims": 5,
+  "max_queries_per_claim": 4,
+  "corpus_k": 30,
+  "web_results_per_query": 5,
+  "rerank_keep": 8,
+  "max_per_domain": 2,
+  "min_rerank": 0.2,
+  "quote_match_min": 92,
+  "span_match_min": 90,
+  "cross_check": false,
+  "grounding_min": 0.75
+}

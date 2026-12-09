@@ -1,0 +1,10 @@
+{
+  "_owner": "C",
+  "_source": "ENGINE.md §7",
+  "confidence": {"high": 0.9, "med": 0.6, "low": 0.3},
+  "half_life_years": {"statistic": 2, "financial": 2, "event": 3, "scheme": 3, "scientific": 5, "health": 5, "historical": null, "quote": null, "other": 3},
+  "undated_recency": 0.8,
+  "min_weight": 0.8,
+  "net_threshold": 0.5,
+  "disagree_min_each": 0.8
+}

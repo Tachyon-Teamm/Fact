@@ -1,0 +1,9 @@
+{
+  "_owner": "A",
+  "max_text_chars": 20000,
+  "max_upload_mb": 20,
+  "upload_types": ["image/jpeg", "image/png", "image/webp", "application/pdf"],
+  "per_ip_checks_per_hour": 30,
+  "job_ttl_days": 7,
+  "poll_interval_ms": 1000
+}

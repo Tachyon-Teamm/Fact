@@ -1,0 +1,4 @@
+# OWNER: A (API)
+fastapi>=0.115
+mangum>=0.19
+uvicorn>=0.30

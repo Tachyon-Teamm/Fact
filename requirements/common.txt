@@ -1,0 +1,4 @@
+# Shared (contract). Change only in a contract: commit.
+pydantic>=2.7,<3
+boto3>=1.35
+pytest>=8

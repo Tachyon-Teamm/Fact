@@ -42,3 +42,6 @@ tests/fixtures/inputs/bills/private/
 
 # Claude Code local state (personal, never commit)
 .claude/autoharness/
+
+# Raw crawl cache (the built index in data/corpus/ IS committed)
+data/corpus/raw/

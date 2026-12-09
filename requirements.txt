@@ -1,0 +1,5 @@
+# Do not edit. Add packages to YOUR file in requirements/ (A, B or C).
+-r requirements/common.txt
+-r requirements/a.txt
+-r requirements/b.txt
+-r requirements/c.txt

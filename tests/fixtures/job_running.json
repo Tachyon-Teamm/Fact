@@ -1,0 +1,13 @@
+{
+  "job_id": "sample-3",
+  "status": "running",
+  "steps": [
+    {
+      "name": "reading",
+      "detail": "Reading your input",
+      "done": true
+    }
+  ],
+  "result": null,
+  "error": null
+}

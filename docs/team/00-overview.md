@@ -1,5 +1,7 @@
 # Team Overview: How Three People (and Their Agents) Build This Without Colliding
 
+> ⚠️ **Superseded for the hackathon:** use [../tasks/README.md](../tasks/README.md) and your file in `docs/tasks/`. This v3 brief stays for after the hackathon.
+
 > **Read order for humans and agents:**
 > 1. [../PRODUCT.md](../PRODUCT.md): what & why
 > 2. [../ARCHITECTURE.md](../ARCHITECTURE.md): how

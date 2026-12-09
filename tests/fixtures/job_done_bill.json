@@ -1,0 +1,57 @@
+{
+  "job_id": "sample-2",
+  "status": "done",
+  "steps": [
+    {
+      "name": "reading",
+      "detail": "Reading your input",
+      "done": true
+    },
+    {
+      "name": "searching",
+      "detail": "Searching official sources",
+      "done": true
+    }
+  ],
+  "result": {
+    "input_kind": "bill",
+    "title": null,
+    "verdicts": [],
+    "charges": [
+      {
+        "line_no": 1,
+        "name_raw": "[SAMPLE] Paracetamol 650 Tab 15's",
+        "matched_key": "paracetamol|650mg|tablet",
+        "match_score": 95.0,
+        "region": "IN",
+        "billed_unit": 3.0,
+        "checks": [
+          {
+            "status": "UNMATCHED",
+            "ref": null,
+            "amount": null
+          }
+        ],
+        "status": "UNMATCHED",
+        "user_verdict": "CANNOT_VERIFY",
+        "overcharge_amount": null,
+        "cheaper_alternative": null,
+        "next_step": {
+          "code": "CANNOT_VERIFY_TIPS",
+          "params": {},
+          "text": "[SAMPLE] No official price loaded yet."
+        }
+      }
+    ],
+    "bill_meta": {
+      "pharmacy_name": "[SAMPLE] Pharmacy",
+      "gstin": null,
+      "city": "Pune",
+      "pincode": null,
+      "state": "MH",
+      "bill_date": null
+    },
+    "cost": {}
+  },
+  "error": null
+}

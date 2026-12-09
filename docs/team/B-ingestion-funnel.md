@@ -1,5 +1,7 @@
 # Brief B: Ingestion & Cost Funnel (+ Official Reference Data)
 
+> ⚠️ **Superseded for the hackathon:** use [../tasks/README.md](../tasks/README.md) and your file in `docs/tasks/`. This v3 brief stays for after the hackathon.
+
 > Prerequisites: [PRODUCT.md](../PRODUCT.md), [ARCHITECTURE.md](../ARCHITECTURE.md) §5, §7, §10, §11, §17, [DECISIONS.md](../DECISIONS.md), [00-overview.md](00-overview.md).
 
 ## Mission

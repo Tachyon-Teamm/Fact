@@ -39,22 +39,24 @@ So we cut by one test only: **does the judge feel it?**
 
 Use `superpowers:dispatching-parallel-agents` / `using-git-worktrees`. Each lane owns its folders (overview §3), so no two agents edit the same file.
 
-## 2. Stack (all AWS, `us-east-1`)
-- **App:** Expo (React Native) + TypeScript + Expo Router.
-  - Web: static export on Amplify Hosting (or an S3 + CloudFront static site if Amplify setup is slow).
-  - Android: Expo Go.
-- **API:**
-  - one Python 3.12 **FastAPI** app on **Lambda** (Mangum), behind a **Lambda Function URL** with CORS
-  - the same Lambda handles async job work through `InvocationType=Event` self-invoke
-- **Storage:**
-  - one DynamoDB table `fc-dev-Jobs` (`job_id`, status, steps[], result, TTL 7 days)
-  - one S3 bucket for uploads, evidence snapshots and `corpus/index.pkl`
-- **AI:**
-  - Bedrock: a cheap Claude model for claims and stance (exact ID in `config/models.json`)
-  - Titan Text Embeddings V2 (`amazon.titan-embed-text-v2:0`)
-  - Cohere Rerank 3.5 (`cohere.rerank-v3-5:0`)
-  - Textract for images
-- **External:** Exa API (allowlisted search), Google Fact Check Tools API. Keys go in Secrets Manager, never in git.
+## 2. Exact stack (all AWS, `us-east-1`; D-032 replaces Expo for tonight)
+| Layer | Choice |
+|---|---|
+| Frontend | **Vite + React 18 + TypeScript (strict) + Tailwind CSS + shadcn/ui**, `react-markdown`, `lucide-react` icons. Responsive (360 px phone → desktop), installable PWA. Hosted on **Amplify Hosting** (`npm run build` → `dist/`) |
+| API | **Python 3.12 + FastAPI**, on **Lambda** via **Mangum**, exposed by a **Lambda Function URL** (CORS on). Async jobs: the Lambda invokes itself (`InvocationType=Event`). The app polls `GET /jobs/{id}` every 1 s |
+| Jobs | **DynamoDB** `fc-dev-Jobs` (on-demand, TTL 7 days). Local dev: an in-memory dict |
+| Files | **S3** `fc-dev-data-<account>`: `uploads/`, `evidence/` snapshots, `shares/` |
+| LLM | **Bedrock**: the cheapest available Claude Haiku model for claims + stance (temperature 0, JSON). Exact model ID in `config/models.json` |
+| Embeddings | **Bedrock Titan Text Embeddings V2** (`amazon.titan-embed-text-v2:0`, 512 dims, normalized) |
+| Rerank | **Bedrock Cohere Rerank 3.5** (`cohere.rerank-v3-5:0`) |
+| OCR | **Textract**: `DetectDocumentText` (screenshots), `AnalyzeExpense` (bills) |
+| Corpus search | `rank-bm25` + NumPy cosine, fused by RRF; files `data/corpus/passages.jsonl` + `vectors.npy` committed and bundled into the Lambda |
+| Web search | **Exa** (`includeDomains` = allowlist, `contents.text`); **Tavily** fallback |
+| Context | **Google Fact Check Tools API** (never scored) |
+| Input readers | `trafilatura` (URLs), `pypdf` (PDFs), `youtube-transcript-api` (captions) |
+| Matching | `rapidfuzz` (quotes, spans, drug names) |
+| Infra | **AWS CDK (Python)**, one stack `infra/app.py`, one env `dev`. Secrets (Exa, Fact Check keys) in **Secrets Manager** |
+| Tests | `pytest` (backend), Vitest (frontend), Playwright via the `webapp-testing` skill for the real page |
 
 ## 3. Shared contract (freeze at 0:20; `backend/common/models.py`)
 ```python
@@ -80,6 +82,8 @@ API:
 - `POST /complaint {job_id, line_no}` → `{draft_md, authority, portal_url}` (from a template)
 
 ## 4. Who does what
+
+> **Executable plans with tests, files and interfaces: [tasks/README.md](tasks/README.md) → [A](tasks/A.md) · [B](tasks/B.md) · [C](tasks/C.md). If anything below differs, the task files win.**
 
 ### A: App + API shell + deploy
 1. **0:00–0:20:**
@@ -109,7 +113,7 @@ API:
      - MyScheme pages
      - RBI/SEBI investor alerts
    - store records with `sha256`, `fetched_at`, `published_at`
-   - chunk them, then build `corpus/index.pkl` (BM25 + Titan vectors)
+   - chunk them, then build `data/corpus/passages.jsonl` + `vectors.npy` (Titan vectors; BM25 built at load)
 2. **1:00–1:45:** `backend/ingest/`: text, image (Textract), PDF (`pypdf`), any URL (`trafilatura`), YouTube captions; checkworthiness rules (ARCHITECTURE §7.4) for long input.
 3. **1:45–2:15:** `search_corpus(query, k=30)` with hybrid RRF fusion (ENGINE §4.2).
 4. **2:15–3:00:** demo inputs: 5 fake forwards (screenshots + text), 2 true ones, 1 short YouTube video with captions.
