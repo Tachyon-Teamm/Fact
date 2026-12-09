@@ -12,5 +12,14 @@
   "quote_min_words": 3,
   "span_min_words": 3,
   "cross_check": false,
-  "grounding_min": 0.75
+  "grounding_min": 0.75,
+  "price": {
+    "match_min": 88,
+    "ceiling_tolerance": 0.02,
+    "mrp_tolerance": 0.005,
+    "gst_tolerance_pp": 0.5,
+    "typical_multiplier": 1.25,
+    "assumed_max_gst_pct": 12,
+    "default_hsn": "3004"
+  }
 }
