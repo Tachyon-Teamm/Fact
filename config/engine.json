@@ -9,6 +9,19 @@
   "min_rerank": 0.2,
   "quote_match_min": 92,
   "span_match_min": 90,
+  "quote_min_words": 3,
+  "span_min_words": 3,
   "cross_check": false,
-  "grounding_min": 0.75
+  "deadlines_s": {"_note": "retrieval: per retriever per claim; claim: all claims, counted from when claim checks start", "retrieval": 12, "claim": 30},
+  "grounding_min": 0.75,
+  "price_per_mtok_usd": {"_note": "Claude Haiku 5.5 list price; confirm Bedrock pricing", "input": 0.10, "output": 0.50},
+  "price": {
+    "match_min": 88,
+    "ceiling_tolerance": 0.02,
+    "mrp_tolerance": 0.005,
+    "gst_tolerance_pp": 0.5,
+    "typical_multiplier": 1.25,
+    "assumed_max_gst_pct": 12,
+    "default_hsn": "3004"
+  }
 }
