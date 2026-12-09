@@ -141,3 +141,28 @@ def test_stance_llm_failure_raises_llmerror():
 def test_no_passages_no_call():
     llm = FakeLLM()
     assert label_stance(CLAIM, [], client=llm) == [] and llm.calls == []
+
+
+def test_gemini_client_maps_request_and_response(monkeypatch):
+    import json as _json
+
+    import httpx
+
+    from backend.verify.llm import GeminiClient, call_json
+
+    seen = {}
+
+    def handler(req):
+        seen["url"] = str(req.url)
+        seen["key"] = req.headers["x-goog-api-key"]
+        seen["body"] = _json.loads(req.content)
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": '{"ok": 1}'}]},
+                                                         "finishReason": "STOP"}],
+                                         "usageMetadata": {"promptTokenCount": 7, "candidatesTokenCount": 3}})
+
+    client = GeminiClient("k", http=httpx.Client(transport=httpx.MockTransport(handler)))
+    monkeypatch.setenv("FC_LLM_MODEL", "gemini-2.5-flash")
+    assert call_json("sys", "user", {"type": "object"}, client=client) == {"ok": 1}
+    assert "gemini-2.5-flash:generateContent" in seen["url"] and seen["key"] == "k"
+    assert seen["body"]["generationConfig"]["responseJsonSchema"] == {"type": "object"}
+    assert seen["body"]["systemInstruction"]["parts"][0]["text"] == "sys"

@@ -59,16 +59,68 @@ class MessagesClient(Protocol):
     messages: Any  # .create(model=..., max_tokens=..., system=..., messages=..., output_config=...)
 
 
+GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+
+
+def _use_gemini() -> bool:
+    """GEMINI_API_KEY set → Google Gemini API (fallback while Bedrock is locked); otherwise Claude on Bedrock."""
+    return bool(os.environ.get("GEMINI_API_KEY"))
+
+
 def model_id() -> str:
     env = os.environ.get("FC_LLM_MODEL")
     if env:
         return env
+    if _use_gemini():
+        return GEMINI_DEFAULT_MODEL
     configured = load("models").get("llm", "")
     return configured if configured and configured != "SET_ME" else DEFAULT_MODEL
 
 
+class _Obj:
+    def __init__(self, **kw: Any) -> None:
+        self.__dict__.update(kw)
+
+
+class GeminiClient:
+    """Same `messages.create(...)` shape as the Anthropic client, so call_json and the tests stay unchanged."""
+
+    def __init__(self, api_key: str, http: Any = None, timeout: float = 30.0) -> None:
+        import httpx
+
+        self._key = api_key
+        self._http = http or httpx.Client(timeout=timeout)
+        self.messages = self
+
+    def create(self, *, model: str, max_tokens: int, system: str, messages: list[dict],
+               output_config: dict | None = None, **_: Any) -> Any:
+        gen: dict = {"maxOutputTokens": max_tokens, "temperature": 0}
+        fmt = (output_config or {}).get("format") or {}
+        if fmt.get("type") == "json_schema":
+            gen["responseMimeType"] = "application/json"
+            gen["responseJsonSchema"] = fmt["schema"]
+        body = {"systemInstruction": {"parts": [{"text": system}]},
+                "contents": [{"role": "user", "parts": [{"text": m["content"]}]} for m in messages],
+                "generationConfig": gen}
+        r = self._http.post(GEMINI_URL.format(model=model), json=body, headers={"x-goog-api-key": self._key})
+        r.raise_for_status()
+        data = r.json()
+        cand = (data.get("candidates") or [{}])[0]
+        text = "".join(p.get("text", "") for p in (cand.get("content") or {}).get("parts", []))
+        finish = cand.get("finishReason")
+        stop = {"MAX_TOKENS": "max_tokens", "SAFETY": "refusal", "PROHIBITED_CONTENT": "refusal"}.get(finish,
+                                                                                                    "end_turn")
+        meta = data.get("usageMetadata") or {}
+        return _Obj(content=[_Obj(type="text", text=text)], stop_reason=stop,
+                    usage=_Obj(input_tokens=meta.get("promptTokenCount", 0),
+                               output_tokens=meta.get("candidatesTokenCount", 0)))
+
+
 @cache
 def _default_client() -> MessagesClient:
+    if _use_gemini():
+        return GeminiClient(os.environ["GEMINI_API_KEY"])
     from anthropic import AnthropicBedrockMantle  # pyright: ignore[reportPrivateImportUsage] — documented import
 
     # SDK retries off: call_json does exactly one retry itself, so the worst case is 2 calls, not 4.
