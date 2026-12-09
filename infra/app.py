@@ -94,6 +94,8 @@ class FactStack(cdk.Stack):
                 "STORE": "dynamo",
                 "JOBS_TABLE": table.table_name,
                 "BUCKET": bucket.bucket_name,
+                "UPLOAD_BUCKET": bucket.bucket_name,  # B's load_upload reads this name
+                "USE_STUBS": "false",  # C's real engine (docs/tasks/C.md)
                 "PUBLIC_APP_URL": app_url,
             },
         )
@@ -108,6 +110,9 @@ class FactStack(cdk.Stack):
             resources=["arn:aws:bedrock:*::foundation-model/*",
                        f"arn:aws:bedrock:*:{self.account}:inference-profile/*"]))
         fn.add_to_role_policy(iam.PolicyStatement(actions=["bedrock:Rerank"], resources=["*"]))
+        # C calls Claude through the Anthropic SDK's Bedrock Mantle endpoint, signed as service
+        # "bedrock-mantle". Exact action names unverified while Bedrock is locked: narrow later.
+        fn.add_to_role_policy(iam.PolicyStatement(actions=["bedrock-mantle:*"], resources=["*"]))
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["textract:AnalyzeExpense", "textract:DetectDocumentText"], resources=["*"]))
         fn.add_to_role_policy(iam.PolicyStatement(

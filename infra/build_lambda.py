@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "infra" / "build" / "lambda"
 REQ_FILES = ["common", "a", "b", "c"]
 EXCLUDE = {"boto3", "botocore", "pytest", "uvicorn"}
-COPY_DIRS = ["backend", "config", "data/corpus", "data/reference"]
+COPY_DIRS = ["backend", "config", "prompts", "data/corpus", "data/reference"]
 IGNORE = shutil.ignore_patterns("__pycache__", "*.pyc", ".pytest_cache", "raw")
 
 
