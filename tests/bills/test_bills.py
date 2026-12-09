@@ -95,3 +95,16 @@ def test_landline_redacted_and_pharmacy_kept():
     meta, _ = parse_expense(_resp([], [{"Type": {"Text": "VENDOR_NAME"},
                                         "ValueDetection": {"Text": "Sai Med 98765 43210"}}]))
     assert meta.pharmacy_name == "Sai Med"
+
+
+def test_receiver_address_ignored_vendor_address_used():
+    def f(t, v):
+        return {"Type": {"Text": t}, "LabelDetection": {"Text": ""}, "ValueDetection": {"Text": v}}
+    r = _resp([("Crocin", "45.00")], [
+        f("RECEIVER_ADDRESS", "12 MG Road, Pune, Maharashtra 411001"),
+        f("VENDOR_ADDRESS", "5 Park St, Kolkata, West Bengal 700016"),
+    ])
+    meta, items = parse_expense(r)
+    blob = json.dumps([meta.model_dump(), [i.model_dump() for i in items]])
+    assert meta.pincode == "700016" and meta.city == "Kolkata"
+    assert "Pune" not in blob and "411001" not in blob and "Maharashtra" not in blob

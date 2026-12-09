@@ -66,7 +66,7 @@ def _summary(docs: list[dict]) -> tuple[BillMeta, set[str]]:
             meta["pharmacy_name"] = v
         elif t == "INVOICE_RECEIPT_DATE" and "bill_date" not in meta:
             meta["bill_date"] = v
-        elif "ADDRESS" in t and "pincode" not in meta:
+        elif t in ("VENDOR_ADDRESS", "ADDRESS") and "pincode" not in meta:
             pin = PIN_RE.search(v)
             if pin:
                 meta["pincode"] = pin.group()

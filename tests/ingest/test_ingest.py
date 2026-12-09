@@ -410,3 +410,35 @@ def test_rebinding_second_resolution_never_used(monkeypatch):
 def test_cgnat_blocked():
     out = url.read_url("http://100.64.1.1/", client=client_for(_ok))
     assert out.segments[0].seg_id == "error"
+
+
+def test_youtube_ip_block_is_transcript_unavailable(monkeypatch):
+    from youtube_transcript_api import IpBlocked, RequestBlocked
+
+    for exc in (RequestBlocked("v"), IpBlocked("v")):
+        class Api:
+            def fetch(self, vid, languages=None, _e=exc):
+                raise _e
+
+        monkeypatch.setattr(youtube, "YouTubeTranscriptApi", Api)
+        with pytest.raises(ValueError, match="transcript_unavailable"):
+            youtube.read_youtube("https://youtu.be/dQw4w9WgXcQ")
+
+
+def test_youtube_not_found_stays_no_captions(monkeypatch):
+    from youtube_transcript_api import NoTranscriptFound
+
+    class Api:
+        def fetch(self, vid, languages=None):
+            raise NoTranscriptFound(vid, ["en"], None)
+
+    monkeypatch.setattr(youtube, "YouTubeTranscriptApi", Api)
+    with pytest.raises(ValueError, match="no_captions"):
+        youtube.read_youtube("https://youtu.be/dQw4w9WgXcQ")
+
+
+def test_is_bill_split_name_and_amount_lines():
+    raw = "Apollo Pharmacy\nCrocin\n45.00\nDolo 650\n₹30.00\nTotal\n75.00\nGST\n3.00"
+    assert text.is_bill_text(raw)
+    assert not text.is_bill_text("Hello\n45.00\n30.00")
+    assert not text.is_bill_text("Apollo Pharmacy\nTotal\n75.00\nGST\n3.00\nSubtotal\n72.00")

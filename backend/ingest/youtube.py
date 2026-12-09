@@ -2,7 +2,7 @@
 
 from urllib.parse import parse_qs, urlparse
 
-from youtube_transcript_api import CouldNotRetrieveTranscript, YouTubeTranscriptApi
+from youtube_transcript_api import CouldNotRetrieveTranscript, RequestBlocked, YouTubeTranscriptApi
 
 from backend.common.models import InputText, Segment
 
@@ -35,6 +35,8 @@ def read_youtube(url: str) -> InputText:
     try:
         snippets = YouTubeTranscriptApi().fetch(vid, languages=LANGS)
         rows = [(" ".join(str(s.text).split()), float(s.start)) for s in snippets]
+    except RequestBlocked:  # also IpBlocked (subclass)
+        raise ValueError("transcript_unavailable") from None
     except CouldNotRetrieveTranscript:
         raise ValueError("no_captions") from None
     except Exception:
