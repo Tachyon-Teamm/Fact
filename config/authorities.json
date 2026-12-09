@@ -1,0 +1,24 @@
+{
+  "_owner": "A",
+  "_note": "Portal URLs must be confirmed by a human before the demo",
+  "REFUND_THEN_NPPA": {
+    "authority": "NPPA (National Pharmaceutical Pricing Authority), Pharma Jan Samadhan",
+    "portal_url": "https://www.nppaindia.nic.in/en/pharma-jan-samadhan/",
+    "template": "## Complaint: medicine sold above the ceiling price\n\n**Date:** {today}\n\n**To:** NPPA, Pharma Jan Samadhan\n\n**Location of purchase:** {city}, {state}\n\n**Bill date:** {bill_date}\n\nI bought **{name_raw}** and was billed {billed_unit} per unit. The official reference price is {reference_value} (source: {source_url}, as of {as_of}).\n\nThis is an overcharge of about ₹{overcharge_amount}. I request action against the seller and a refund of the excess amount.\n"
+  },
+  "REFUND_THEN_LEGAL_METROLOGY": {
+    "authority": "National Consumer Helpline (Legal Metrology: sale above MRP)",
+    "portal_url": "https://consumerhelpline.gov.in/",
+    "template": "## Complaint: sale above MRP\n\n**Date:** {today}\n\n**Location of purchase:** {city}, {state}\n\n**Bill date:** {bill_date}\n\nI bought **{name_raw}** and was billed {billed_unit} per unit, which is above the printed MRP of {reference_value} (source: {source_url}, as of {as_of}).\n\nThe overcharge is about ₹{overcharge_amount}. I request a refund and action under the Legal Metrology rules.\n"
+  },
+  "GST_DISPUTE": {
+    "authority": "GST Self-Service Portal (grievance)",
+    "portal_url": "https://selfservice.gstsystem.in/",
+    "template": "## Grievance: incorrect GST charged\n\n**Date:** {today}\n\n**Location of purchase:** {city}, {state}\n\n**Bill date:** {bill_date}\n\nFor **{name_raw}**, GST appears to have been charged at a rate different from the official rate of {reference_value} (source: {source_url}, as of {as_of}).\n\nI request a corrected bill and a refund of any excess tax of about ₹{overcharge_amount}.\n"
+  },
+  "_default": {
+    "authority": "National Consumer Helpline",
+    "portal_url": "https://consumerhelpline.gov.in/",
+    "template": "## Consumer complaint: possible overcharge\n\n**Date:** {today}\n\n**Location of purchase:** {city}, {state}\n\n**Bill date:** {bill_date}\n\nI bought **{name_raw}** and was billed {billed_unit} per unit. Reference value: {reference_value} (source: {source_url}, as of {as_of}). Possible overcharge: ₹{overcharge_amount}.\n\nI request a review of this charge.\n"
+  }
+}
