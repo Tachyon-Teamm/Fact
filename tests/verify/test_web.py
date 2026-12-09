@@ -122,3 +122,19 @@ def test_rating_stance():
     assert rating_stance("Untrue") == "REFUTES"
     assert rating_stance("True") == "SUPPORTS"
     assert rating_stance("Explainer") == "NOT_ENOUGH_INFO"
+
+
+def test_gemini_fallback_keeps_only_allowlisted(monkeypatch):
+    from datetime import UTC, datetime
+
+    from backend.verify import web
+
+    monkeypatch.delenv("EXA_API_KEY", raising=False)
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(web, "_gemini_urls", lambda q, http: ["https://www.who.int/x", "https://blog.example.com/y"])
+    monkeypatch.setattr(web, "_read_page", lambda u: {"url": u, "text": "pepper does not prevent covid " * 20,
+                                                      "title": "WHO", "publishedDate": None})
+    monkeypatch.setattr(web, "snapshot", lambda text: None)
+    ps, rej = web.search_web(["pepper covid"], now=datetime(2026, 1, 1, tzinfo=UTC))
+    assert ps and all(p.url == "https://www.who.int/x" for p in ps)
+    assert {"url": "https://blog.example.com/y", "reason": "not_allowlisted"} in rej

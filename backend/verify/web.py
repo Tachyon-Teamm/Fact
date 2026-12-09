@@ -157,6 +157,8 @@ def search_web(queries: list[str], *, http: httpx.Client | None = None, now: dat
     if not queries:
         return [], []
     now = now or datetime.now(UTC)
+    if not os.environ.get("EXA_API_KEY") and os.environ.get("GEMINI_API_KEY"):
+        return search_web_gemini(queries, now=now)
     cfg = load("engine")
     own = http is None
     http = http or httpx.Client(timeout=10.0)
@@ -201,3 +203,78 @@ def fetch_pages(urls: list[str], queries: list[str], *, http: httpx.Client | Non
     finally:
         if own:
             http.close()
+
+
+# --- Free fallback (demo): Gemini + Google Search grounding finds URLs; B's SSRF-safe reader fetches them. ---
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+GEMINI_SEARCH_QUERIES = 2  # free-tier quota: at most 2 grounded searches per claim
+
+
+def _gemini_urls(query: str, http: httpx.Client) -> list[str]:
+    from backend.verify.llm import model_id
+
+    sites = ", ".join(search_domains()[:12])
+    body = {"contents": [{"parts": [{"text": (
+                "Search the web for official government, WHO or scientific sources about: " + query
+                + f". Prefer these sites: {sites}. Answer in one sentence.")}]}],
+            "tools": [{"google_search": {}}]}
+    r = http.post(GEMINI_URL.format(model=model_id()), json=body,
+                  headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]})
+    r.raise_for_status()
+    cand = (r.json().get("candidates") or [{}])[0]
+    chunks = (cand.get("groundingMetadata") or {}).get("groundingChunks") or []
+    out = []
+    for c in chunks:
+        uri = (c.get("web") or {}).get("uri")
+        if not uri:
+            continue
+        try:  # grounding links are Google redirects: follow to the real page URL
+            uri = str(http.head(uri, follow_redirects=False).headers.get("location") or uri)
+        except Exception:  # noqa: BLE001
+            continue
+        out.append(uri)
+    return out
+
+
+def _read_page(url: str) -> dict | None:
+    from backend.ingest.url import read_url
+
+    doc = read_url(url)
+    segs = [s.text for s in doc.segments if s.seg_id != "error"]
+    if not segs:
+        return None
+    return {"url": url, "text": " ".join(segs), "title": doc.title or "", "publishedDate": None}
+
+
+def search_web_gemini(queries: list[str], *, now: datetime) -> tuple[list[Passage], list[dict]]:
+    http = httpx.Client(timeout=15.0)
+    rejected: list[dict] = []
+    urls: list[str] = []
+    try:
+        for q in queries[:GEMINI_SEARCH_QUERIES]:
+            try:
+                urls.extend(_gemini_urls(q, http))
+            except Exception as e:  # noqa: BLE001
+                log.warning("gemini search failed: %s", type(e).__name__)
+                rejected.append({"url": f"gemini:{q}", "reason": f"search_error:{type(e).__name__}"})
+    finally:
+        http.close()
+    urls = list(dict.fromkeys(urls))
+    allowed = [u for u in urls if tier_for(u) in ("T1", "T1b")]
+    rejected += [{"url": u, "reason": "not_allowlisted"} for u in urls if u not in allowed]
+    allowed = allowed[:6]
+    if not allowed:
+        return [], rejected
+    with ThreadPoolExecutor(max_workers=len(allowed)) as pool:
+        pages = list(pool.map(lambda u: _safe_read(u), allowed))
+    results = [p for p in pages if p]
+    rejected += [{"url": u, "reason": "no_text"} for u, p in zip(allowed, pages) if not p]
+    passages, rej = _collect(results, queries, now, set())
+    return passages, rejected + rej
+
+
+def _safe_read(url: str) -> dict | None:
+    try:
+        return _read_page(url)
+    except Exception:  # noqa: BLE001
+        return None
