@@ -1,7 +1,7 @@
 {
   "_owner": "A (file) / C (choices)",
   "_note": "Set llm to the cheapest Claude Haiku model enabled in Bedrock us-east-1 (check Model access). Env var FC_LLM_MODEL overrides it.",
-  "llm": "SET_ME",
+  "llm": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
   "embed": "amazon.titan-embed-text-v2:0",
   "embed_dims": 512,
   "rerank": "cohere.rerank-v3-5:0",
