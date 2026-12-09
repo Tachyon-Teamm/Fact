@@ -138,3 +138,37 @@
 **Files:** `tests/fixtures/inputs/` is frozen, so use `data/demo/` instead: `forwards/*.txt` (5 fake forwards PIB has debunked, 2 true ones), `screenshots/*.png` (2), `youtube.txt` (1 short captioned video), `bills/*.jpg` (2 synthetic bills: one above the NPPA ceiling, one fair).
 - [ ] Each fake forward's debunk **must be in the corpus**: check that `search_corpus(<forward>)[0].url` is the PIB debunk.
 - [ ] Commit `feat(search): demo inputs verified against corpus`.
+
+---
+
+## Status and handoff to A (AWS) — 2026-12-10
+
+B's work lives on branch **`b/search`** (not `main`; merge at the end). Decision: **A owns every AWS step.** B's code calls AWS only through lazy clients, so nothing breaks before A runs these.
+
+### What A runs (from the repo root, on `b/search`, with AWS credentials for us-east-1)
+1. **Build the dense index** (Bedrock Titan V2, about 4,300 passages):
+   `AWS_REGION=us-east-1 .venv/bin/python -m backend.search.build --vectors`
+   It writes `data/corpus/vectors.npy` (float32, `[n, 512]`) atomically and refuses to run if it doesn't line up with `passages.jsonl`. Commit `vectors.npy` on `b/search` (it is about 9 MB).
+   Smoke check: `.venv/bin/python -c "from backend.search.api import search_corpus as s; [print(round(p.score,4),p.url) for p in s('black pepper soup prevents coronavirus',5)]"`. The scores rise above 0.0164 once the dense ranking is in.
+   Then tune `MIN_COS` in `backend/search/index.py` (default 0.2) so that `s('xyzzy qwerty')` still returns `[]`.
+2. **Lambda env and IAM** for the readers:
+   - `UPLOAD_BUCKET` = the uploads bucket (`backend/ingest/api.py: load_upload`)
+   - IAM: `s3:GetObject` on that bucket, `bedrock:InvokeModel` on `amazon.titan-embed-text-v2:0`, `textract:DetectDocumentText` (images), `textract:AnalyzeExpense` (bills)
+   - `AWS_REGION` (default us-east-1)
+3. **Live checks once deployed:**
+   - an image upload goes through `read_input` and returns `kind="image"` with segments
+   - a bill photo goes through `parse_bill` and returns line items, with no patient name or phone in the output
+
+Until step 1 runs, `search_corpus` uses keyword search (BM25) only. That still finds the right WHO pages for the demo forwards.
+
+### Done / Partly / Not done
+| Task | Status | Notes |
+|---|---|---|
+| B1 crawler | Partly | 889 official docs (WHO, RBI, ICMR, CDSCO, SEBI, MyScheme, PIB Fact Check ×7). pib.gov.in, mohfw.gov.in and nppa.gov.in block the crawler (403 / robots). |
+| B2 chunker + BM25 | Done | 4,309 passages with exact offsets |
+| B3 hybrid search | Partly | Code and tests done; falls back to BM25. `vectors.npy` is A's step 1. |
+| B4 readers | Done (images need A) | text, URL (SSRF-safe, size caps), PDF, YouTube; images via Textract |
+| B5 bills | Done (live Textract needs A) | parsing and redaction; 56 NPPA ceilings (S.O. 1575(E), 25.03.2026), GST rates. Jan Aushadhi is empty (official site is JS-only). |
+| B6 demo inputs | Partly | 5 false + 2 true forwards (WHO debunks; PIB is blocked), 2 screenshots, 1 WHO YouTube video. Demo bill photos were cut for time. |
+
+Rules for C are in `data/reference/india/README.md`: a missing NPPA key means no ceiling, so never flag it; GST and ceilings apply only from each row's `effective_from`.

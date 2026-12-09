@@ -1,0 +1,44 @@
+[
+  {
+    "file": "fake_pepper_soup.txt",
+    "label": "FALSE",
+    "expected_url": "https://www.who.int/emergencies/diseases/novel-coronavirus-2019/advice-for-public/myth-busters",
+    "quote": "Hot peppers in your food, though very tasty, cannot prevent or cure COVID-19."
+  },
+  {
+    "file": "fake_mmr_autism.txt",
+    "label": "FALSE",
+    "expected_url": "https://www.who.int/news-room/fact-sheets/detail/autism-spectrum-disorders",
+    "quote": "the measles, mumps and rubella vaccine does not cause autism"
+  },
+  {
+    "file": "fake_epilepsy_contagious.txt",
+    "label": "FALSE",
+    "expected_url": "https://www.who.int/news-room/fact-sheets/detail/epilepsy",
+    "quote": "Epilepsy is not contagious."
+  },
+  {
+    "file": "fake_hot_weather.txt",
+    "label": "FALSE",
+    "expected_url": "https://www.who.int/emergencies/diseases/novel-coronavirus-2019/advice-for-public/myth-busters",
+    "quote": "Exposing yourself to the sun or temperatures higher than 25°C DOES NOT protect you from COVID-19"
+  },
+  {
+    "file": "fake_hiv_hugging.txt",
+    "label": "FALSE",
+    "expected_url": "https://www.who.int/news-room/fact-sheets/detail/hiv-aids",
+    "quote": "It is not spread by kisses, hugs or sharing food."
+  },
+  {
+    "file": "true_masks_oxygen.txt",
+    "label": "TRUE",
+    "expected_url": "https://www.who.int/emergencies/diseases/novel-coronavirus-2019/advice-for-public/myth-busters",
+    "quote": "does not lead to CO2 intoxication nor oxygen deficiency"
+  },
+  {
+    "file": "true_hepatitis_a.txt",
+    "label": "TRUE",
+    "expected_url": "https://www.who.int/news-room/fact-sheets/detail/hepatitis-a",
+    "quote": "hepatitis A does not cause chronic liver disease"
+  }
+]
