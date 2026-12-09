@@ -1,6 +1,7 @@
 """Hybrid index over the Official Corpus: BM25 + dense cosine, fused by RRF (ENGINE 4.2)."""
 import json
 import logging
+import math
 import threading
 from pathlib import Path
 
@@ -25,6 +26,8 @@ MIN_COS = 0.2
 # non-stopword query terms. Terms absent from the whole corpus (typos, nonsense) still count in
 # the denominator, so "the xyzzy qwerty" or "women xyzzy qwerty" match 0/2 or 1/3 and return [].
 MIN_TERM_FRAC = 0.4
+# ...but never more than MAX_TERMS_NEEDED, so long forwards full of filler/emoji/other-script text still match.
+MAX_TERMS_NEEDED = 3
 _STOP = set("""a an the and or but of to in on at by for with from as is are was were be been it its this
 that these those i you he she we they my your his her our their me him them do does did not no so if
 than then there here what which who whom how why when where about into over under can could will
@@ -64,7 +67,7 @@ class Index:
         terms = tokens_for_floor(query)
         if not terms:
             return []
-        need = MIN_TERM_FRAC * len(terms)
+        need = min(math.ceil(MIN_TERM_FRAC * len(terms)), MAX_TERMS_NEEDED)
         hits = self.bm25.top(query, max(POOL * 4, POOL))
         return [i for i, _ in hits if len(terms & self._toks[i]) >= need][:POOL]
 

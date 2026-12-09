@@ -190,3 +190,32 @@ def test_build_vectors_atomic(corpus, monkeypatch):
     with pytest.raises(SystemExit):
         build_mod.build_vectors()
     assert not (corpus / "vectors.npy").exists()
+
+
+# ---- long WhatsApp forwards (real corpus, BM25-only if no vectors) ----
+FWD1 = ("Forwarded many times\n🙏🙏 URGENT!! Doctors in Italy have confirmed that adding black pepper to your "
+        "soup prevents coronavirus. Please share with all your family and friends, save lives 🙏 जल्दी शेयर करें")
+FWD2 = ("Good morning everyone. My cousin who works at a hospital told me that epilepsy is contagious and you "
+        "can catch it by touching someone during a seizure. Keep your kids away!! Share this message")
+
+
+# BM25-only: forward 1 ranks the myth-busters page first; forward 2 only top-3 (generic words outrank
+# "epilepsy"; rank 1 needs the dense list).
+@pytest.mark.parametrize("q,url,top", [
+    (FWD1, "https://www.who.int/emergencies/diseases/novel-coronavirus-2019/advice-for-public/myth-busters", 1),
+    (FWD2, "https://www.who.int/news-room/fact-sheets/detail/epilepsy", 3),
+])
+def test_long_forward_hits_real_corpus(q, url, top):
+    index_mod.set_default(None)
+    try:
+        ix = index_mod.get_index()
+        ix.vectors = None  # force BM25-only: deterministic and offline
+        res = ix.search(q, 5)
+        urls = [r.url for r in res[:top]]
+        assert url in urls, urls
+    finally:
+        index_mod.set_default(None)
+
+
+def test_mixed_nonsense_still_empty(bm25_only):
+    assert bm25_only.search("malaria xyzzy qwerty zork", 5) == []
