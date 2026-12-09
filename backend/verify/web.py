@@ -157,8 +157,8 @@ def search_web(queries: list[str], *, http: httpx.Client | None = None, now: dat
     if not queries:
         return [], []
     now = now or datetime.now(UTC)
-    if not os.environ.get("EXA_API_KEY") and os.environ.get("GEMINI_API_KEY"):
-        return search_web_gemini(queries, now=now)
+    if not os.environ.get("EXA_API_KEY"):
+        return search_web_free(queries, now=now)
     cfg = load("engine")
     own = http is None
     http = http or httpx.Client(timeout=10.0)
@@ -246,12 +246,35 @@ def _read_page(url: str) -> dict | None:
     return {"url": url, "text": " ".join(segs), "title": doc.title or "", "publishedDate": None}
 
 
-def search_web_gemini(queries: list[str], *, now: datetime) -> tuple[list[Passage], list[dict]]:
+def _ddg_urls(query: str, http: httpx.Client) -> list[str]:
+    """Keyless DuckDuckGo HTML search; result links carry the real URL in `uddg`."""
+    from urllib.parse import parse_qs, urlparse
+
+    r = http.post("https://html.duckduckgo.com/html/", data={"q": query},
+                  headers={"User-Agent": "Mozilla/5.0"}, follow_redirects=True)
+    r.raise_for_status()
+    out = []
+    for link in re.findall(r'class="result__a" href="([^"]+)"', r.text):
+        real = parse_qs(urlparse(link.replace("&amp;", "&")).query).get("uddg")
+        out.append(real[0] if real else link)
+    return out
+
+
+def search_web_free(queries: list[str], *, now: datetime) -> tuple[list[Passage], list[dict]]:
+    """Demo web search without Exa: DuckDuckGo (no key), plus Gemini Google Search when a key has quota."""
     http = httpx.Client(timeout=15.0)
     rejected: list[dict] = []
     urls: list[str] = []
     try:
         for q in queries[:GEMINI_SEARCH_QUERIES]:
+            for hint in (" site:gov.in OR site:who.int OR site:nic.in OR site:org.in", ""):
+                try:
+                    urls.extend(_ddg_urls(q + hint, http))
+                except Exception as e:  # noqa: BLE001
+                    log.warning("ddg search failed: %s", type(e).__name__)
+                    rejected.append({"url": f"ddg:{q}", "reason": f"search_error:{type(e).__name__}"})
+            if not os.environ.get("GEMINI_API_KEY"):
+                continue
             try:
                 urls.extend(_gemini_urls(q, http))
             except Exception as e:  # noqa: BLE001

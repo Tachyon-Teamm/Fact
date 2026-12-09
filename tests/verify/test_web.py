@@ -76,7 +76,15 @@ def test_search_web_builds_passages_and_rejects_non_allowlisted(monkeypatch):
     assert (web.LOCAL_EVIDENCE / p.snapshot_key.split("/")[1]).exists()
 
 
-def test_search_web_without_key_never_raises():
+def test_search_web_without_key_never_raises(monkeypatch):
+    from backend.verify import web
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+
+    def down(q, http):
+        raise RuntimeError("offline")
+
+    monkeypatch.setattr(web, "_ddg_urls", down)
     passages, rejected = search_web(["anything here"], now=NOW)
     assert passages == [] and rejected[0]["reason"].startswith("search_error")
 
@@ -132,6 +140,7 @@ def test_gemini_fallback_keeps_only_allowlisted(monkeypatch):
     monkeypatch.delenv("EXA_API_KEY", raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "k")
     monkeypatch.setattr(web, "_gemini_urls", lambda q, http: ["https://www.who.int/x", "https://blog.example.com/y"])
+    monkeypatch.setattr(web, "_ddg_urls", lambda q, http: [])
     monkeypatch.setattr(web, "_read_page", lambda u: {"url": u, "text": "pepper does not prevent covid " * 20,
                                                       "title": "WHO", "publishedDate": None})
     monkeypatch.setattr(web, "snapshot", lambda text: None)
