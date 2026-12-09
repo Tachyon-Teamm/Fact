@@ -9,7 +9,27 @@ import {
 } from './fixtures'
 
 const fixturesOn = () => import.meta.env.VITE_USE_FIXTURES === '1'
-const baseUrl = () => (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+// API address: ?api=<url> (remembered on this device) beats the build-time VITE_API_URL.
+// The Netlify build defaults to http://localhost:8000, i.e. the backend running on the presenter's PC.
+export const apiBase = (): string => {
+  try {
+    const fromQuery = new URLSearchParams(window.location.search).get('api')
+    if (fromQuery) localStorage.setItem('fc_api', fromQuery)
+    const saved = localStorage.getItem('fc_api')
+    if (saved) return saved.replace(/\/$/, '')
+  } catch {
+    /* no storage: fall through */
+  }
+  return (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+}
+const baseUrl = apiBase
+
+export type Health = { ok: boolean; local: boolean; model: string; model_ready: boolean | null }
+export async function getHealth(): Promise<Health> {
+  const res = await fetch(`${baseUrl()}/health`, { signal: AbortSignal.timeout(4000) })
+  if (!res.ok) throw new Error(`health ${res.status}`)
+  return (await res.json()) as Health
+}
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${baseUrl()}${path}`, {

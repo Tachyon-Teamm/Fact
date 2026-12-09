@@ -14,6 +14,33 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
                    allow_credentials=False)
 
 
+@app.middleware("http")
+async def private_network(request: Request, call_next):
+    """Lets a public site (Netlify) call this API on localhost (Chrome Private Network Access preflight)."""
+    response = await call_next(request)
+    response.headers["Access-Control-Allow-Private-Network"] = "true"
+    return response
+
+
+@app.get("/health")
+def health() -> dict:
+    """Is the API up, and (local mode) is Ollama running with the model pulled?"""
+    from backend.verify.llm import model_id
+
+    out: dict = {"ok": True, "local": bool(os.environ.get("FC_LOCAL")), "model": model_id(), "model_ready": None}
+    if out["local"]:
+        import httpx
+
+        from backend.verify.llm import OLLAMA_URL
+
+        try:
+            tags = httpx.get(f"{OLLAMA_URL}/api/tags", timeout=2.0).json().get("models", [])
+            out["model_ready"] = any(t.get("name") == out["model"] for t in tags)
+        except Exception:  # noqa: BLE001
+            out["model_ready"] = False
+    return out
+
+
 def client_ip(request: Request) -> str:
     event = request.scope.get("aws.event") or {}
     ip = event.get("requestContext", {}).get("http", {}).get("sourceIp")

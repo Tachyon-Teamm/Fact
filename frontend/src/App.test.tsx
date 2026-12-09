@@ -14,6 +14,8 @@ const api = {
   createShare: vi.fn(),
   getShare: vi.fn(),
   draftComplaint: vi.fn(),
+  getHealth: vi.fn(),
+  apiBase: vi.fn(),
 }
 vi.mock('@/api/client', () => api)
 const { AppRoutes } = await import('./App')

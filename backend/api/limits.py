@@ -22,8 +22,8 @@ class MemoryRateLimiter:
         self._lock = threading.Lock()
 
     def allow(self, ip: str) -> bool:
-        if os.environ.get("FC_LOCAL"):
-            return True  # local demo on your own PC: never rate-limit
+        if os.environ.get("FC_LOCAL") or max_per_hour() <= 0:
+            return True  # local demo, or limit 0 = unlimited
         key = f"rate#{ip}#{_hour()}"
         with self._lock:
             self._d[key] += 1
@@ -32,6 +32,8 @@ class MemoryRateLimiter:
 
 class DynamoRateLimiter:
     def allow(self, ip: str) -> bool:
+        if max_per_hour() <= 0:
+            return True  # 0 = unlimited
         from backend.api.jobs import _table
 
         r = _table().update_item(

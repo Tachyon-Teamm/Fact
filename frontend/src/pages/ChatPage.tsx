@@ -6,6 +6,7 @@ import { Composer, type ComposerHandle } from '@/components/Composer'
 import { DropOverlay } from '@/components/DropOverlay'
 import { EmptyState, type Example } from '@/components/EmptyState'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { ModelStatus } from '@/components/ModelStatus'
 import { Sidebar, Wordmark } from '@/components/Sidebar'
 import type { Selection } from '@/components/SourcesPanel'
 import { Thread } from '@/components/Thread'
@@ -138,6 +139,7 @@ export function ChatPage() {
       </Sheet>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <ModelStatus />
         <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b px-2 lg:hidden">
           <button
             type="button"
