@@ -9,6 +9,8 @@
   "min_rerank": 0.2,
   "quote_match_min": 92,
   "span_match_min": 90,
+  "quote_min_words": 3,
+  "span_min_words": 3,
   "cross_check": false,
   "grounding_min": 0.75
 }
