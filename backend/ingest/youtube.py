@@ -49,7 +49,7 @@ def read_youtube(url: str) -> InputText:
             raise ValueError("transcript_unavailable") from None
     segs = [
         Segment(seg_id=f"s{i}", text=t, start_s=st)
-        for i, (t, st) in enumerate(((t, s) for t, s in rows if t), 1)
+        for i, (t, st) in enumerate(_merge(rows), 1)
     ]
     if not segs:
         raise ValueError("no_captions")
@@ -86,3 +86,25 @@ def _gemini_transcript(url: str, http=None) -> list[tuple[str, float]] | None:
 
         logging.getLogger(__name__).warning("gemini transcript failed: %s %s", type(e).__name__, _http_detail(e))
         return None
+
+
+def _merge(rows: list[tuple[str, float]], size: int = 200) -> list[tuple[str, float]]:
+    """Auto-captions arrive as tiny unpunctuated fragments: join them into ~sentence-sized segments
+    (each keeps the start time of its first fragment) so claim extraction can read them. Drops [Music]-style tags."""
+    out: list[tuple[str, float]] = []
+    buf: list[str] = []
+    start: float | None = None
+    for text, st in rows:
+        if not text or (text.startswith("[") and text.endswith("]")):
+            continue
+        if start is None:
+            start = st
+        buf.append(text)
+        if len(" ".join(buf)) >= size or text.rstrip().endswith((".", "?", "!")):
+            joined = " ".join(buf)
+            out.append((joined if joined.rstrip().endswith((".", "?", "!")) else joined + ".", start))
+            buf, start = [], None
+    if buf and start is not None:
+        joined = " ".join(buf)
+        out.append((joined if joined.rstrip().endswith((".", "?", "!")) else joined + ".", start))
+    return out
