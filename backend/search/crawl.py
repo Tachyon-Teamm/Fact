@@ -44,12 +44,23 @@ def _host(url: str) -> str:
     return (urlsplit(url).hostname or "").lower().removeprefix("www.")
 
 
-def tier_for(url: str):
+def _match(url: str):
     host = _host(url)
     for dom, tier in _DOMAINS:
         if host == dom or host.endswith("." + dom):
-            return tier
+            return dom, tier
     return None
+
+
+def tier_for(url: str):
+    m = _match(url)
+    return m[1] if m else None
+
+
+def _rate_key(url: str) -> str:
+    """Rate-limit bucket: matched allowlist domain, so rbi.org.in and www.rbi.org.in share one."""
+    m = _match(url)
+    return m[0] if m else _host(url)
 
 
 def extract_record(url: str, html: str, publisher: str) -> dict | None:
@@ -59,11 +70,13 @@ def extract_record(url: str, html: str, publisher: str) -> dict | None:
     text = trafilatura.extract(html, url=url, include_comments=False, include_tables=True)
     if not text or len(text.strip()) < MIN_TEXT:
         return None
-    meta = trafilatura.extract_metadata(html, default_url=url)
+    meta = trafilatura.extract_metadata(html, default_url=url, extensive=False)
     m = re.search(r"<title[^>]*>(.*?)</title>", html, re.I | re.S)
     title = html_mod.unescape(" ".join(m.group(1).split())) if m else ""
     title = title or (meta.title if meta and meta.title else "") or ""
     published = meta.date if meta and meta.date else None
+    if published and published[:10] >= datetime.now(timezone.utc).date().isoformat():
+        published = None  # trafilatura falls back to "today" when the page shows no date
     return _record(url, title, publisher, tier, published, text)
 
 
@@ -100,30 +113,35 @@ def pdf_record(url: str, data: bytes, publisher: str) -> dict | None:
 
 
 class _Fetcher:
-    """Per-host rate limit + robots.txt, shared by all threads."""
+    """Per-domain rate limit + robots.txt + allowlist on every redirect hop, shared by all threads."""
 
-    def __init__(self):
-        self.client = httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT,
-                                   follow_redirects=True)
+    MAX_HOPS = 5
+
+    def __init__(self, client: httpx.Client | None = None, clock=time.monotonic, sleep=time.sleep):
+        self.client = client or httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT)
+        self._clock, self._sleep = clock, sleep
         self._last: dict[str, float] = {}
         self._robots: dict[str, RobotFileParser | None] = {}
         self._lock = threading.Lock()
 
-    def _wait(self, host: str):
+    def _wait(self, url: str):
+        key = _rate_key(url)
         with self._lock:
-            now = time.monotonic()
-            at = max(now, self._last.get(host, 0) + MIN_INTERVAL)
-            self._last[host] = at
+            now = self._clock()
+            at = max(now, self._last.get(key, -MIN_INTERVAL) + MIN_INTERVAL)
+            self._last[key] = at
         if at > now:
-            time.sleep(at - now)
+            self._sleep(at - now)
 
     def allowed(self, url: str) -> bool:
         sp = urlsplit(url)
         base = f"{sp.scheme}://{sp.netloc}"
-        if base not in self._robots:
+        with self._lock:
+            known = base in self._robots
+        if not known:
             rp = RobotFileParser()
             try:
-                self._wait(sp.netloc)
+                self._wait(base)
                 r = self.client.get(base + "/robots.txt")
                 if r.status_code == 200:
                     rp.parse(r.text.splitlines())
@@ -133,19 +151,26 @@ class _Fetcher:
                     rp = None
             except Exception:
                 rp = None
-            self._robots[base] = rp
-        rp = self._robots[base]
+            with self._lock:
+                self._robots[base] = rp
+        with self._lock:
+            rp = self._robots[base]
         return rp is None or rp.can_fetch(USER_AGENT, url)
 
     def get(self, url: str):
-        if not self.allowed(url):
-            return None
-        self._wait(urlsplit(url).netloc)
-        try:
-            r = self.client.get(url)
-        except Exception:
-            return None
-        return r if r.status_code == 200 else None
+        for _ in range(self.MAX_HOPS + 1):
+            if not tier_for(url) or not self.allowed(url):
+                return None
+            self._wait(url)
+            try:
+                r = self.client.get(url)
+            except Exception:
+                return None
+            if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("location"):
+                url = urljoin(url, r.headers["location"])
+                continue
+            return r if r.status_code == 200 else None
+        return None
 
 
 def _links(html: str, base: str) -> list[str]:
@@ -214,7 +239,8 @@ def crawl(sources_path, out_path, max_pages: int = 1500) -> int:
     seen_hashes: set[str] = set()
     lock = threading.Lock()
     counts: dict[str, int] = {}
-    with out_path.open("w") as f:
+    tmp = out_path.with_suffix(out_path.suffix + ".tmp")
+    with tmp.open("w") as f:
         def emit(rec):
             with lock:
                 if rec["sha256"] in seen_hashes:
@@ -230,9 +256,24 @@ def crawl(sources_path, out_path, max_pages: int = 1500) -> int:
 
         with ThreadPoolExecutor(max_workers=len(sources)) as ex:
             list(ex.map(lambda s: _crawl_source(s, fetcher, max_pages, emit, log), sources))
+    tmp.replace(out_path)  # a failed crawl never truncates an existing corpus
     total = sum(counts.values())
     print(f"total={total} per_publisher={counts}")
     return total
+
+
+def fix_dates(path) -> int:
+    """Null published_at where it equals the fetch day (trafilatura 'today' fallback). Text/sha256 untouched."""
+    path = Path(path)
+    rows, n = [], 0
+    for line in path.read_text().splitlines():
+        r = json.loads(line)
+        if r.get("published_at") and r["published_at"][:10] == r["fetched_at"][:10]:
+            r["published_at"] = None
+            n += 1
+        rows.append(json.dumps(r, ensure_ascii=False))
+    path.write_text("\n".join(rows) + "\n")
+    return n
 
 
 def main():
@@ -240,7 +281,11 @@ def main():
     ap.add_argument("--sources", default=str(ROOT / "data/corpus/sources.json"))
     ap.add_argument("--out", default=str(ROOT / "data/corpus/docs.jsonl"))
     ap.add_argument("--max-pages", type=int, default=1500, help="cap per source")
+    ap.add_argument("--fix-dates", action="store_true", help="repair published_at in --out, no crawl")
     a = ap.parse_args()
+    if a.fix_dates:
+        print(f"nulled published_at on {fix_dates(a.out)} records")
+        return
     crawl(a.sources, a.out, a.max_pages)
 
 
