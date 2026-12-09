@@ -74,9 +74,10 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--env", default="dev")
     ap.add_argument("--skip-build", action="store_true")
+    ap.add_argument("--api", help="API base URL baked into the site, e.g. http://localhost:8000 for the local engine")
     args = ap.parse_args()
     out = stack_outputs(f"fc-{args.env}")
-    api_url = out["FunctionUrl"].rstrip("/")
+    api_url = (args.api or out["FunctionUrl"]).rstrip("/")
     if not args.skip_build:
         build(api_url)
     body = zip_dist()
