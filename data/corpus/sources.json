@@ -1,0 +1,138 @@
+[
+ {
+  "publisher": "PIB Fact Check",
+  "seeds": [
+   "https://factcheck.pib.gov.in/"
+  ],
+  "link_prefixes": [
+   "factcheck.pib.gov.in/"
+  ],
+  "max_pages": 400
+ },
+ {
+  "publisher": "PIB",
+  "seeds": [
+   "https://pib.gov.in/allRel.aspx",
+   "https://pib.gov.in/PressReleasePage.aspx?PRID=1990000"
+  ],
+  "link_prefixes": [
+   "pib.gov.in/pressrelease",
+   "pib.gov.in/allrel",
+   "pib.gov.in/factcheck"
+  ],
+  "max_pages": 200
+ },
+ {
+  "publisher": "WHO",
+  "seeds": [
+   "https://www.who.int/news-room/fact-sheets",
+   "https://www.who.int/emergencies/diseases/novel-coronavirus-2019/advice-for-public/myth-busters"
+  ],
+  "link_prefixes": [
+   "who.int/news-room/fact-sheets",
+   "who.int/emergencies/diseases/novel-coronavirus-2019/advice-for-public"
+  ],
+  "max_pages": 400
+ },
+ {
+  "publisher": "MoHFW",
+  "seeds": [
+   "https://main.mohfw.gov.in/",
+   "https://www.mohfw.gov.in/"
+  ],
+  "link_prefixes": [
+   "mohfw.gov.in/"
+  ],
+  "max_pages": 150
+ },
+ {
+  "publisher": "ICMR",
+  "seeds": [
+   "https://www.icmr.gov.in/"
+  ],
+  "link_prefixes": [
+   "icmr.gov.in/"
+  ],
+  "max_pages": 250
+ },
+ {
+  "publisher": "NPPA",
+  "seeds": [
+   "https://www.nppa.gov.in/en"
+  ],
+  "link_prefixes": [
+   "nppa.gov.in/"
+  ],
+  "max_pages": 250
+ },
+ {
+  "publisher": "MyScheme",
+  "seeds": [
+   "https://www.myscheme.gov.in/"
+  ],
+  "link_prefixes": [
+   "myscheme.gov.in/"
+  ],
+  "max_pages": 250
+ },
+ {
+  "publisher": "RBI",
+  "seeds": [
+   "https://www.rbi.org.in/Scripts/FAQView.aspx",
+   "https://www.rbi.org.in/"
+  ],
+  "link_prefixes": [
+   "rbi.org.in/scripts/faq",
+   "rbi.org.in/commonman",
+   "rbi.org.in/scripts/bs_viewcontent",
+   "rbi.org.in/scripts/bs_pressreleasedisplay",
+   "rbi.org.in/scripts/notificationuser"
+  ],
+  "max_pages": 250
+ },
+ {
+  "publisher": "SEBI",
+  "seeds": [
+   "https://investor.sebi.gov.in/",
+   "https://www.sebi.gov.in/"
+  ],
+  "link_prefixes": [
+   "investor.sebi.gov.in/",
+   "sebi.gov.in/sebiweb/home",
+   "sebi.gov.in/investor-alerts",
+   "sebi.gov.in/media",
+   "sebi.gov.in/enforcement/investor-alerts"
+  ],
+  "max_pages": 250
+ },
+ {
+  "publisher": "CDSCO",
+  "seeds": [
+   "https://www.cdsco.gov.in/opencms/opencms/en/Home/"
+  ],
+  "link_prefixes": [
+   "cdsco.gov.in/"
+  ],
+  "max_pages": 150
+ },
+ {
+  "publisher": "Jan Aushadhi",
+  "seeds": [
+   "https://janaushadhi.gov.in/"
+  ],
+  "link_prefixes": [
+   "janaushadhi.gov.in/"
+  ],
+  "max_pages": 80
+ },
+ {
+  "publisher": "MoSPI",
+  "seeds": [
+   "https://www.mospi.gov.in/"
+  ],
+  "link_prefixes": [
+   "mospi.gov.in/"
+  ],
+  "max_pages": 80
+ }
+]
