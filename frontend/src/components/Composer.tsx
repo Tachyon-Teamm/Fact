@@ -110,7 +110,7 @@ export function Composer({ onSubmit, busy, ref }: Props) {
               className="inline-flex max-w-full items-center gap-2 rounded-lg border bg-muted/50 py-1.5 pr-1 pl-1.5"
             >
               {preview ? (
-                <img src={preview} alt="" className="size-10 shrink-0 rounded-md object-cover" />
+                <img src={preview} alt="" onError={() => setPreview(null)} className="size-10 shrink-0 rounded-md object-cover" />
               ) : (
                 <span className="grid size-10 shrink-0 place-items-center rounded-md bg-card text-muted-foreground">
                   <FileText aria-hidden className="size-5" />

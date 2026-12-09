@@ -46,13 +46,13 @@ function SourceItem({ c, id, active }: { c: Citation; id: string; active: boolea
           href={c.deep_link || c.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex min-h-8 items-center gap-1 font-medium text-primary hover:underline"
+          className="inline-flex min-h-11 items-center sm:min-h-8 gap-1 font-medium text-primary hover:underline"
         >
           Open at quote
           <ExternalLink aria-hidden className="size-3.5" />
         </a>
         {archive && (
-          <a href={archive} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-8 items-center text-muted-foreground hover:underline">
+          <a href={archive} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center sm:min-h-8 text-muted-foreground hover:underline">
             Archived copy
           </a>
         )}
@@ -141,7 +141,7 @@ export function SourcesPanel({ job, selected }: { job: Job | null; selected: Sel
                   href={ref.source_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="mt-2 inline-flex min-h-8 items-center gap-1 text-[13px] font-medium text-primary hover:underline"
+                  className="mt-2 inline-flex min-h-11 items-center sm:min-h-8 gap-1 text-[13px] font-medium text-primary hover:underline"
                 >
                   Open source
                   <ExternalLink aria-hidden className="size-3.5" />

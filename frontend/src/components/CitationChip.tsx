@@ -15,7 +15,7 @@ export function CitationChip({ citation, active, onSelect }: Props) {
       onClick={() => onSelect?.(citation.n)}
       aria-pressed={active}
       className={cn(
-        'inline-flex min-h-9 max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2 text-left text-[13px] transition-colors',
+        'inline-flex min-h-11 max-w-full min-w-0 items-center gap-1.5 rounded-md border px-2.5 sm:min-h-9 sm:px-2 text-left text-[13px] transition-colors',
         'focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
         active
           ? 'border-primary bg-primary text-primary-foreground'
