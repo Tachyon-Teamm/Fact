@@ -37,6 +37,8 @@ def read_youtube(url: str) -> InputText:
         rows = [(" ".join(str(s.text).split()), float(s.start)) for s in snippets]
     except CouldNotRetrieveTranscript:
         raise ValueError("no_captions") from None
+    except Exception:
+        raise ValueError("transcript_unavailable") from None
     segs = [
         Segment(seg_id=f"s{i}", text=t, start_s=st)
         for i, (t, st) in enumerate(((t, s) for t, s in rows if t), 1)

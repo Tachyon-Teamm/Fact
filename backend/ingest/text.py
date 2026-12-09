@@ -13,6 +13,7 @@ _GSTIN_RE = re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b")
 _PHARMACY_RE = re.compile(r"pharmacy|pharma\b|chemist|medical\s+store|medicos|drug\s*store", re.I)
 _LICENCE_RE = re.compile(r"\b(?:D\.?\s?L\.?|drug\s+licen[cs]e)\s*(?:no\.?)?\s*[:\-]?\s*[\w\-/]*\d", re.I)
 _ITEM_RE = re.compile(r"[A-Za-z].*\d+\.\d{2}\s*$")
+_SUMMARY_RE = re.compile(r"total|tax|gst|discount|round|paid|change|balance", re.I)
 
 
 def strip_forwarded(raw: str) -> str:
@@ -31,7 +32,7 @@ def split_sentences(raw: str) -> list[str]:
 
 def is_bill_text(raw: str) -> bool:
     """2+ expense line items AND (GSTIN | pharmacy keyword | drug licence number)."""
-    items = sum(1 for ln in raw.splitlines() if _ITEM_RE.search(ln))
+    items = sum(1 for ln in raw.splitlines() if _ITEM_RE.search(ln) and not _SUMMARY_RE.search(ln))
     if items < 2:
         return False
     return bool(_GSTIN_RE.search(raw) or _PHARMACY_RE.search(raw) or _LICENCE_RE.search(raw))

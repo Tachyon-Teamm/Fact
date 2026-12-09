@@ -257,3 +257,109 @@ def test_non_youtube_url_routed(monkeypatch):
         url, "read_url", lambda u, client=None: url.InputText(kind="url", source_url=u, segments=[])
     )
     assert api.read_input(req(url="https://example.com")).kind == "url"
+
+
+# ---------- SSRF / caps ----------
+@pytest.fixture(autouse=True)
+def _public_dns(monkeypatch):
+    monkeypatch.setattr(url, "_resolve", lambda host: ["93.184.216.34"])
+
+
+def _ok(request):
+    return httpx.Response(200, text=HTML, headers={"content-type": "text/html"})
+
+
+@pytest.mark.parametrize(
+    "u",
+    [
+        "http://127.0.0.1/",
+        "http://localhost:80/",
+        "http://169.254.169.254/latest/meta-data/",
+        "http://10.0.0.5/x",
+        "http://[::1]/",
+        "http://[::ffff:127.0.0.1]/",
+        "http://user:pw@example.com/",
+        "https://example.com:8443/",
+    ],
+)
+def test_ssrf_literal_blocked(u, monkeypatch):
+    monkeypatch.setattr(url, "_resolve", lambda host: ["127.0.0.1"])  # localhost
+    called = []
+    out = url.read_url(u, client=client_for(lambda r: called.append(1) or _ok(r)))
+    assert out.segments[0].seg_id == "error" and not called
+
+
+def test_ssrf_hostname_resolving_private(monkeypatch):
+    monkeypatch.setattr(url, "_resolve", lambda host: ["93.184.216.34", "10.1.2.3"])
+    out = url.read_url("https://evil.example/", client=client_for(_ok))
+    assert out.segments[0].seg_id == "error"
+
+
+def test_ssrf_redirect_to_metadata_blocked():
+    hits = []
+
+    def h(request):
+        hits.append(str(request.url))
+        return httpx.Response(302, headers={"location": "http://169.254.169.254/latest/"})
+
+    out = url.read_url("https://example.com/r", client=client_for(h))
+    assert out.segments[0].seg_id == "error"
+    assert hits == ["https://example.com/r"]
+
+
+def test_redirect_public_followed_and_max_hops():
+    def ok_chain(request):
+        if request.url.path == "/a":
+            return httpx.Response(302, headers={"location": "/b"})
+        return _ok(request)
+
+    assert url.read_url("https://example.com/a", client=client_for(ok_chain)).segments[0].seg_id != "error"
+    loop = lambda r: httpx.Response(302, headers={"location": "/a"})  # noqa: E731
+    assert url.read_url("https://example.com/a", client=client_for(loop)).segments[0].seg_id == "error"
+
+
+def test_url_body_over_cap(monkeypatch):
+    monkeypatch.setattr(url, "max_bytes", lambda: 1000)
+    big = httpx.Response(200, content=b"a" * 5000, headers={"content-type": "text/html"})
+    out = url.read_url("https://example.com/", client=client_for(lambda r: big))
+    assert out.segments[0].seg_id == "error" and "large" in out.segments[0].text
+
+
+def test_url_bad_content_type():
+    r = httpx.Response(200, content=b"\x00", headers={"content-type": "image/png"})
+    out = url.read_url("https://example.com/", client=client_for(lambda _: r))
+    assert out.segments[0].seg_id == "error"
+
+
+def test_url_pdf_body_routed_to_pdf_reader():
+    data = make_pdf(["Hello from a pdf."])
+    r = httpx.Response(200, content=data, headers={"content-type": "application/pdf"})
+    out = url.read_url("https://example.com/f.pdf", client=client_for(lambda _: r))
+    assert out.kind == "pdf" and out.segments[0].page == 1
+    assert out.source_url == "https://example.com/f.pdf"
+
+
+def test_pdf_byte_cap(monkeypatch):
+    monkeypatch.setattr(pdf.config, "load", lambda name: {"max_upload_mb": 0})
+    out = pdf.read_pdf(make_pdf(["x y."]))
+    assert out.segments[0].seg_id == "error"
+
+
+def test_pdf_page_cap(monkeypatch):
+    monkeypatch.setattr(pdf, "MAX_PAGES", 2)
+    out = pdf.read_pdf(make_pdf(["One.", "Two.", "Three."]))
+    assert {s.page for s in out.segments} == {1, 2}
+
+
+def test_bill_summary_lines_not_items():
+    assert not text.is_bill_text("Pharmacy\nTotal 55.00\nGST 5.00")
+
+
+def test_youtube_other_errors_mapped(monkeypatch):
+    class Api:
+        def fetch(self, vid, languages=None):
+            raise RuntimeError("boom")
+
+    monkeypatch.setattr(youtube, "YouTubeTranscriptApi", Api)
+    with pytest.raises(ValueError, match="transcript_unavailable"):
+        youtube.read_youtube("https://youtu.be/dQw4w9WgXcQ")

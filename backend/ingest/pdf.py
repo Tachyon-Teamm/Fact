@@ -4,14 +4,22 @@ import io
 
 from pypdf import PdfReader
 
+from backend.common import config
 from backend.common.models import InputText, Segment
 from backend.ingest.text import is_bill_text, split_sentences
 
 
+MAX_PAGES = 50
+
+
 def read_pdf(data: bytes) -> InputText:
+    if len(data) > int(config.load("limits")["max_upload_mb"]) * 1024 * 1024:
+        return InputText(
+            kind="pdf", segments=[Segment(seg_id="error", text="This PDF is too large to read.")]
+        )
     try:
         reader = PdfReader(io.BytesIO(data))
-        pages = [(p.extract_text() or "") for p in reader.pages]
+        pages = [(p.extract_text() or "") for p in reader.pages[:MAX_PAGES]]  # truncate, never raise
     except Exception:
         return InputText(
             kind="pdf", segments=[Segment(seg_id="error", text="Could not read this PDF.")]
