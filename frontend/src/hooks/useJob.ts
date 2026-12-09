@@ -4,7 +4,7 @@ import { getJob } from '@/api/client'
 import type { Job } from '@/api/types'
 
 /** After this long without a final state, show "Still checking…" + Retry (A.md Review Focus 1). */
-export const STALL_MS = 60_000
+export const STALL_MS = limits.stall_after_ms
 /** Consecutive failed polls before we stop and show the error. */
 const MAX_FAILURES = 3
 

@@ -100,6 +100,67 @@ describe('chat flow', () => {
   })
 })
 
+describe('review fixes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    localStorage.clear()
+    Object.values(api).forEach((f) => f.mockReset())
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const uploadImage = async () => {
+    let n = 0
+    vi.spyOn(URL, 'createObjectURL').mockImplementation(() => `blob:t${++n}`)
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {})
+    api.getUploadUrl.mockResolvedValue({ upload_key: 'uploads/k.jpg', url: 'u', fields: {} })
+    api.uploadFile.mockResolvedValue('uploads/k.jpg')
+    api.createCheck.mockResolvedValue({ job_id: 'j5' })
+    api.getJob.mockResolvedValue(jobRunning as unknown as Job)
+    const view = renderAt('/')
+    fireEvent.change(screen.getByTestId('file-input'), { target: { files: [new File(['x'], 'bill.jpg', { type: 'image/jpeg' })] } })
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'is this right? https://x.com/p/1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    await tick(0)
+    const threadUrl = screen.getByTestId('user-message').querySelector('img')!.getAttribute('src')!
+    return { view, revoke, threadUrl }
+  }
+
+  it('revokes thread preview URLs on New check', async () => {
+    const { revoke, threadUrl } = await uploadImage()
+    expect(revoke).not.toHaveBeenCalledWith(threadUrl)
+    fireEvent.click(screen.getAllByRole('button', { name: 'New check' })[0])
+    expect(revoke).toHaveBeenCalledWith(threadUrl)
+  })
+
+  it('revokes thread preview URLs on unmount', async () => {
+    const { view, revoke, threadUrl } = await uploadImage()
+    view.unmount()
+    expect(revoke).toHaveBeenCalledWith(threadUrl)
+  })
+
+  it('sends a URL typed next to an attached file as url', async () => {
+    await uploadImage()
+    expect(api.createCheck).toHaveBeenCalledWith(
+      expect.objectContaining({ upload_key: 'uploads/k.jpg', url: 'https://x.com/p/1', text: 'is this right? https://x.com/p/1' }),
+    )
+  })
+
+  it('offers a Sources button on the answer when the right panel is hidden (bills too)', async () => {
+    api.createCheck.mockResolvedValue({ job_id: 'j6' })
+    api.getJob.mockResolvedValue(claimsDone as unknown as Job)
+    renderAt('/')
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'x' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Check' }))
+    await tick(0)
+    fireEvent.click(screen.getByRole('button', { name: 'Sources' }))
+    await tick(0)
+    expect(screen.getByRole('dialog')).toHaveTextContent('[SAMPLE] No such scheme has been announced')
+  })
+})
+
 describe('share view /s/:token', () => {
   beforeEach(() => {
     vi.useRealTimers()

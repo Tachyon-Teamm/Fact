@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Check, CircleAlert, Copy, Link2, MessageSquareText, RotateCw } from 'lucide-react'
+import { BookOpen, Check, CircleAlert, Copy, Link2, MessageSquareText, RotateCw } from 'lucide-react'
 import { createShare } from '@/api/client'
 import type { Job } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { useJob } from '@/hooks/useJob'
 import { answerText } from '@/lib/answerText'
+import { hasSources } from '@/lib/sources'
 import type { ThreadItem } from '@/lib/thread'
 import { BillCard } from './BillCard'
 import { StepList } from './StepList'
@@ -20,6 +21,8 @@ export interface AnswerProps {
   onCite?: (s: Selection) => void
   onJob?: (j: Job) => void
   onAsk?: (prefill: string) => void
+  /** opens the Sources sheet for this answer; passed only when the right panel is hidden */
+  onShowSources?: (jobId: string) => void
 }
 
 function Notice({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
@@ -34,7 +37,7 @@ function Notice({ children, action }: { children: React.ReactNode; action?: Reac
   )
 }
 
-function Actions({ job, onAsk }: { job: Job; onAsk?: (t: string) => void }) {
+function Actions({ job, onAsk, onShowSources }: { job: Job; onAsk?: (t: string) => void; onShowSources?: (id: string) => void }) {
   const [shared, setShared] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -68,6 +71,12 @@ function Actions({ job, onAsk }: { job: Job; onAsk?: (t: string) => void }) {
   return (
     <div className="space-y-2">
       <div className="-ml-2 flex flex-wrap items-center gap-1">
+        {onShowSources && hasSources(job) && (
+          <Button variant="ghost" size="sm" className="min-h-10 text-foreground/80" onClick={() => onShowSources(job.job_id)}>
+            <BookOpen aria-hidden />
+            Sources
+          </Button>
+        )}
         <Button variant="ghost" size="sm" className="min-h-10 text-foreground/80" onClick={share} disabled={busy}>
           <Link2 aria-hidden />
           Share
@@ -101,7 +110,7 @@ function Actions({ job, onAsk }: { job: Job; onAsk?: (t: string) => void }) {
 }
 
 /** The answer on the left: live steps, then verdict and bill cards, then actions. */
-export function Answer({ jobId, initial, readOnly, selected, onCite, onJob, onAsk }: AnswerProps) {
+export function Answer({ jobId, initial, readOnly, selected, onCite, onJob, onAsk, onShowSources }: AnswerProps) {
   const { job, stalled, failed, retry } = useJob(readOnly ? null : jobId, initial)
 
   useEffect(() => {
@@ -133,7 +142,17 @@ export function Answer({ jobId, initial, readOnly, selected, onCite, onJob, onAs
         ))}
         {r.charges.length > 0 && <BillCard result={r} jobId={jobId} readOnly={readOnly} />}
         {r.verdicts.length === 0 && r.charges.length === 0 && <Notice>We found nothing we could check in this.</Notice>}
-        {!readOnly ? <Actions job={job} onAsk={onAsk} /> : null}
+        {!readOnly ? (
+          <Actions job={job} onAsk={onAsk} onShowSources={onShowSources} />
+        ) : (
+          onShowSources &&
+          hasSources(job) && (
+            <Button variant="ghost" size="sm" className="-ml-2 min-h-10 text-foreground/80" onClick={() => onShowSources(jobId)}>
+              <BookOpen aria-hidden />
+              Sources
+            </Button>
+          )
+        )}
       </div>
     )
   }

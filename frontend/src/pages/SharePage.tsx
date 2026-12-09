@@ -62,7 +62,14 @@ export function SharePage() {
               {!job && !error && <p className="text-[15px] text-muted-foreground">Loading…</p>}
               {job && (
                 <ErrorBoundary>
-                  <Answer jobId={job.job_id} initial={job} readOnly selected={selected} onCite={onCite} />
+                  <Answer
+                    jobId={job.job_id}
+                    initial={job}
+                    readOnly
+                    selected={selected}
+                    onCite={onCite}
+                    onShowSources={wide ? undefined : () => setSheetOpen(true)}
+                  />
                 </ErrorBoundary>
               )}
             </div>

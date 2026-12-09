@@ -14,24 +14,29 @@ import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { getClientId } from '@/lib/clientId'
 import { addHistory, loadHistory, type HistoryEntry } from '@/lib/history'
 import { buildRequest } from '@/lib/input'
+import { hasSources } from '@/lib/sources'
 import { threadReducer, type UserInput } from '@/lib/thread'
 import { Column, SourcesArea, WIDE } from './Layout'
 
-const hasSources = (j: Job | undefined) =>
-  !!j?.result &&
-  (j.result.verdicts.some((v) => v.citations.length + v.context_sources.length > 0) ||
-    j.result.charges.some((f) => f.checks.some((c) => c.ref)))
 
 export function ChatPage() {
   const [items, dispatch] = useReducer(threadReducer, [])
   const [jobs, setJobs] = useState<Record<string, Job>>({})
   const [selected, setSelected] = useState<Selection | null>(null)
+  const [focusJob, setFocusJob] = useState<string | null>(null)
   const [sheetOpen, setSheetOpen] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory())
   const [busy, setBusy] = useState(false)
   const composer = useRef<ComposerHandle>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  /** local object URLs of image previews in the thread; revoked when the thread is cleared/replaced or on unmount */
+  const previews = useRef<string[]>([])
+  const revokePreviews = useCallback(() => {
+    previews.current.forEach((u) => URL.revokeObjectURL(u))
+    previews.current = []
+  }, [])
+  useEffect(() => revokePreviews, [revokePreviews])
   const wide = useMediaQuery(WIDE)
 
   useEffect(() => {
@@ -51,6 +56,12 @@ export function ChatPage() {
     [wide],
   )
 
+  const onShowSources = useCallback((jobId: string) => {
+    setSelected(null)
+    setFocusJob(jobId)
+    setSheetOpen(true)
+  }, [])
+
   const onAsk = useCallback((t: string) => composer.current?.prefill(t), [])
 
   const submit = async ({ text, file }: { text: string; file: File | null }) => {
@@ -61,20 +72,24 @@ export function ChatPage() {
       if (file) {
         const presign = await getUploadUrl(file)
         const upload_key = await uploadFile(file, presign)
-        req = { upload_key, content_type: file.type, client_id, text: text || null }
+        // a URL typed next to the file still goes into `url`
+        req = { upload_key, content_type: file.type, client_id, text: text || null, url: buildRequest(text, client_id).url }
       } else {
         req = buildRequest(text, client_id)
       }
       const { job_id } = await createCheck(req)
+      const previewUrl = file?.type.startsWith('image/') ? URL.createObjectURL(file) : undefined
+      if (previewUrl) previews.current.push(previewUrl)
       const input: UserInput = {
         text: req.text ?? null,
         url: req.url ?? null,
         fileName: file?.name,
         contentType: file?.type,
-        previewUrl: file?.type.startsWith('image/') ? URL.createObjectURL(file) : undefined,
+        previewUrl,
       }
       dispatch({ type: 'add', item: { job_id, input } })
       setSelected(null)
+      setFocusJob(null)
       setHistory(addHistory({ job_id, preview: text || req.url || file?.name || 'Check', at: Date.now() }))
     } finally {
       setBusy(false)
@@ -82,12 +97,16 @@ export function ChatPage() {
   }
 
   const openPast = (h: HistoryEntry) => {
+    revokePreviews()
+    setFocusJob(null)
     dispatch({ type: 'open', item: { job_id: h.job_id, input: { text: h.preview } } })
     setSelected(null)
     setDrawerOpen(false)
   }
 
   const newCheck = () => {
+    revokePreviews()
+    setFocusJob(null)
     dispatch({ type: 'clear' })
     setSelected(null)
     setDrawerOpen(false)
@@ -99,7 +118,7 @@ export function ChatPage() {
     else composer.current?.prefill(e.text)
   }
 
-  const panelJobId = selected?.jobId ?? items[items.length - 1]?.job_id
+  const panelJobId = selected?.jobId ?? focusJob ?? items[items.length - 1]?.job_id
   const panelJob = panelJobId ? (jobs[panelJobId] ?? null) : null
   const activeId = items.length === 1 ? items[0].job_id : null
 
@@ -158,7 +177,14 @@ export function ChatPage() {
                 <EmptyState onExample={onExample} />
               ) : (
                 <ErrorBoundary key={items[0]?.job_id}>
-                  <Thread items={items} selected={selected} onCite={onCite} onJob={onJob} onAsk={onAsk} />
+                  <Thread
+                    items={items}
+                    selected={selected}
+                    onCite={onCite}
+                    onJob={onJob}
+                    onAsk={onAsk}
+                    onShowSources={wide ? undefined : onShowSources}
+                  />
                 </ErrorBoundary>
               )}
             </div>

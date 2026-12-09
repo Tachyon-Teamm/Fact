@@ -50,7 +50,8 @@ describe('useJob', () => {
     await tick(0)
     expect(result.current.stalled).toBe(false)
     await tick(STALL_MS + limits.poll_interval_ms)
-    expect(STALL_MS).toBe(60_000)
+    expect(STALL_MS).toBe(limits.stall_after_ms)
+    expect(limits.stall_after_ms).toBe(60_000)
     expect(result.current.stalled).toBe(true)
     const calls = getJob.mock.calls.length
     await tick(limits.poll_interval_ms * 5)
