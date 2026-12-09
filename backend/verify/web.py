@@ -255,7 +255,9 @@ def search_web_gemini(queries: list[str], *, now: datetime) -> tuple[list[Passag
             try:
                 urls.extend(_gemini_urls(q, http))
             except Exception as e:  # noqa: BLE001
-                log.warning("gemini search failed: %s", type(e).__name__)
+                from backend.verify.llm import _http_detail
+
+                log.warning("gemini search failed: %s %s", type(e).__name__, _http_detail(e))
                 rejected.append({"url": f"gemini:{q}", "reason": f"search_error:{type(e).__name__}"})
     finally:
         http.close()
