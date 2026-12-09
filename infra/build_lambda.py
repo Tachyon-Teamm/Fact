@@ -64,7 +64,7 @@ def main() -> None:
             shutil.copytree(src, OUT / rel, ignore=IGNORE)
             print(f"copied {rel}/")
         else:
-            print(f"skipped {rel}/ (missing)")
+            print(f"WARNING: {rel}/ is missing; it is NOT in the Lambda package")
     for junk in OUT.rglob("__pycache__"):
         shutil.rmtree(junk, ignore_errors=True)
     size = sum(p.stat().st_size for p in OUT.rglob("*") if p.is_file())

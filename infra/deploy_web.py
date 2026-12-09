@@ -9,6 +9,7 @@ Usage: python infra/deploy_web.py [--env dev] [--skip-build]
 
 import argparse
 import io
+import json
 import os
 import shutil
 import subprocess
@@ -23,7 +24,7 @@ import httpx
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend"
 DIST = FRONTEND / "dist"
-REGION = "us-east-1"
+REGION = json.loads((ROOT / "config" / "models.json").read_text())["region"]
 
 
 def stack_outputs(stack: str) -> dict[str, str]:
@@ -34,8 +35,8 @@ def stack_outputs(stack: str) -> dict[str, str]:
 
 def build(api_url: str) -> None:
     npm = shutil.which("npm") or sys.exit("npm not found")
-    env = dict(os.environ, VITE_API_URL=api_url)
-    env.pop("VITE_USE_FIXTURES", None)
+    # Process env beats frontend/.env* files in Vite, so force fixtures off explicitly.
+    env = dict(os.environ, VITE_API_URL=api_url, VITE_USE_FIXTURES="0")
     subprocess.run([npm, "--prefix", str(FRONTEND), "run", "build"], env=env, check=True)
     host = api_url.split("//", 1)[1]
     if not any(host in p.read_text(errors="ignore") for p in (DIST / "assets").glob("*.js")):

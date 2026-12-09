@@ -1,9 +1,18 @@
-"""One CDK stack for the hackathon: fc-dev (us-east-1).
+"""One CDK stack for the hackathon: fc-<env> (default fc-dev).
+
+Account: CDK_DEFAULT_ACCOUNT (set by the CDK CLI from your credentials).
+Region: `-c region=...`, else config/models.json "region" (us-east-1). CDK_DEFAULT_REGION is
+NOT used: the CLI fills it from the profile default (e.g. ap-south-1), which would silently
+deploy to the wrong region.
+Run from infra/ with the repo venv activated (cdk.json runs `python app.py`).
 
 Build the Lambda package first: `python infra/build_lambda.py`.
 Then from infra/: `npx aws-cdk@2 deploy --require-approval never`, then `python infra/deploy_web.py`.
 """
 
+import json
+import os
+import sys
 from pathlib import Path
 
 import aws_cdk as cdk
@@ -14,9 +23,9 @@ from aws_cdk import aws_lambda as lambda_
 from aws_cdk import aws_s3 as s3
 from constructs import Construct
 
-ACCOUNT = "391108129013"
-REGION = "us-east-1"
-LAMBDA_DIR = Path(__file__).resolve().parent / "build" / "lambda"
+ROOT = Path(__file__).resolve().parents[1]
+LAMBDA_DIR = ROOT / "infra" / "build" / "lambda"
+DEFAULT_REGION = json.loads((ROOT / "config" / "models.json").read_text())["region"]
 
 
 class FactStack(cdk.Stack):
@@ -27,14 +36,18 @@ class FactStack(cdk.Stack):
 
         bucket = s3.Bucket(
             self, "Data",
-            bucket_name=f"{prefix}-data-{ACCOUNT}",
+            bucket_name=f"{prefix}-data-{self.account}",
             block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
             encryption=s3.BucketEncryption.S3_MANAGED,
             enforce_ssl=True,
             cors=[s3.CorsRule(allowed_methods=[s3.HttpMethods.POST], allowed_origins=["*"],
                               allowed_headers=["*"], max_age=3000)],
-            lifecycle_rules=[s3.LifecycleRule(id="uploads-7d", prefix="uploads/",
-                                              expiration=cdk.Duration.days(7))],
+            lifecycle_rules=[
+                s3.LifecycleRule(id="uploads-7d", prefix="uploads/",
+                                 expiration=cdk.Duration.days(7)),
+                s3.LifecycleRule(id="abort-mpu-1d",
+                                 abort_incomplete_multipart_upload_after=cdk.Duration.days(1)),
+            ],
             removal_policy=cdk.RemovalPolicy.DESTROY,
             auto_delete_objects=True,
         )
@@ -86,20 +99,20 @@ class FactStack(cdk.Stack):
         )
         table.grant_read_write_data(fn)
         bucket.grant_read_write(fn)
-        fn_arn = f"arn:aws:lambda:{REGION}:{ACCOUNT}:function:{fn_name}"  # fixed name: no cycle
+        fn_arn = f"arn:aws:lambda:{self.region}:{self.account}:function:{fn_name}"  # fixed name: no cycle
         fn.add_to_role_policy(iam.PolicyStatement(actions=["lambda:InvokeFunction"],
                                                   resources=[fn_arn]))
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream",
                      "bedrock:Converse"],
             resources=["arn:aws:bedrock:*::foundation-model/*",
-                       f"arn:aws:bedrock:*:{ACCOUNT}:inference-profile/*"]))
+                       f"arn:aws:bedrock:*:{self.account}:inference-profile/*"]))
         fn.add_to_role_policy(iam.PolicyStatement(actions=["bedrock:Rerank"], resources=["*"]))
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["textract:AnalyzeExpense", "textract:DetectDocumentText"], resources=["*"]))
         fn.add_to_role_policy(iam.PolicyStatement(
             actions=["secretsmanager:GetSecretValue"],
-            resources=[f"arn:aws:secretsmanager:{REGION}:{ACCOUNT}:secret:fc/{env_name}/*"]))
+            resources=[f"arn:aws:secretsmanager:{self.region}:{self.account}:secret:fc/{env_name}/*"]))
 
         # No Function URL CORS config: FastAPI's CORSMiddleware (allow *, no credentials)
         # already answers preflights and sets the headers. Configuring both was tested and
@@ -116,6 +129,9 @@ class FactStack(cdk.Stack):
 
 app = cdk.App()
 env_name = app.node.try_get_context("env") or "dev"
+account = os.environ.get("CDK_DEFAULT_ACCOUNT") or sys.exit(
+    "CDK_DEFAULT_ACCOUNT is not set: run via the CDK CLI with valid AWS credentials.")
+region = app.node.try_get_context("region") or DEFAULT_REGION
 FactStack(app, f"fc-{env_name}", env_name=env_name,
-          env=cdk.Environment(account=ACCOUNT, region=REGION))
+          env=cdk.Environment(account=account, region=region))
 app.synth()
