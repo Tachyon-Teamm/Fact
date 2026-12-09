@@ -1,0 +1,20 @@
+{"id": "pib-01", "group": "pib_forward", "text": "Forwarded: Under PM Free Laptop Yojana the Government of India is giving a free laptop to every student. Register now!", "expected": "FALSE", "source_hint": "PIB Fact Check"}
+{"id": "pib-02", "group": "pib_forward", "text": "The government is giving free mobile recharge of Rs 239 for 28 days to all Indian users. Click the link to claim.", "expected": "FALSE", "source_hint": "PIB Fact Check"}
+{"id": "pib-03", "group": "pib_forward", "text": "Under Pradhan Mantri Berojgari Bhatta Yojana the government gives Rs 3500 every month to all unemployed youth.", "expected": "FALSE", "source_hint": "PIB Fact Check"}
+{"id": "pib-04", "group": "pib_forward", "text": "The new Rs 2000 note has a GPS nano chip that lets the government track it.", "expected": "FALSE", "source_hint": "RBI / PIB"}
+{"id": "pib-05", "group": "pib_forward", "text": "New communication rules: from tomorrow all WhatsApp calls and messages will be recorded and monitored by the Government of India.", "expected": "FALSE", "source_hint": "PIB Fact Check"}
+{"id": "pib-06", "group": "pib_forward", "text": "Get a Rs 1 lakh loan under Pradhan Mantri Mudra Yojana by paying a small processing fee to this number.", "expected": "FALSE", "source_hint": "PIB Fact Check"}
+{"id": "pib-07", "group": "pib_forward", "text": "The Government is giving Rs 5000 to every woman under a new scheme. Register at this link today!", "expected": "FALSE", "source_hint": "PIB Fact Check"}
+{"id": "pib-08", "group": "pib_forward", "text": "RBI has announced that coins of Rs 10 are no longer legal tender and shops can refuse them.", "expected": "FALSE", "source_hint": "RBI press release on Rs 10 coins"}
+{"id": "who-01", "group": "who_myth", "text": "Drinking hot water or taking a hot bath cures COVID-19.", "expected": "FALSE", "source_hint": "WHO COVID-19 mythbusters"}
+{"id": "who-02", "group": "who_myth", "text": "5G mobile networks spread COVID-19.", "expected": "FALSE", "source_hint": "WHO COVID-19 mythbusters"}
+{"id": "who-03", "group": "who_myth", "text": "Vaccines cause autism in children.", "expected": "FALSE", "source_hint": "WHO vaccine safety Q&A"}
+{"id": "who-04", "group": "who_myth", "text": "Antibiotics kill viruses, so they cure the common cold and flu.", "expected": "FALSE", "source_hint": "WHO antibiotic resistance fact sheet"}
+{"id": "who-05", "group": "who_myth", "text": "Eating garlic protects you from getting infected with the coronavirus.", "expected": "FALSE", "source_hint": "WHO COVID-19 mythbusters"}
+{"id": "true-01", "group": "true_fact", "text": "The Reserve Bank of India was established on 1 April 1935.", "expected": "TRUE", "source_hint": "rbi.org.in history"}
+{"id": "true-02", "group": "true_fact", "text": "The Goods and Services Tax (GST) came into force in India on 1 July 2017.", "expected": "TRUE", "source_hint": "cbic.gov.in / PIB"}
+{"id": "true-03", "group": "true_fact", "text": "Jan Aushadhi Kendras sell quality generic medicines at affordable prices under the Pradhan Mantri Bhartiya Janaushadhi Pariyojana.", "expected": "TRUE", "source_hint": "janaushadhi.gov.in"}
+{"id": "true-04", "group": "true_fact", "text": "WHO certified the South-East Asia Region, including India, as polio-free in 2014.", "expected": "TRUE", "source_hint": "WHO SEARO"}
+{"id": "op-01", "group": "opinion", "text": "Mumbai is the best city in India to live in.", "expected": "CANNOT_VERIFY", "source_hint": "opinion"}
+{"id": "op-02", "group": "opinion", "text": "I think this year's budget will make everyone happy.", "expected": "CANNOT_VERIFY", "source_hint": "opinion"}
+{"id": "op-03", "group": "opinion", "text": "Cricket is more fun to watch than football.", "expected": "CANNOT_VERIFY", "source_hint": "opinion"}
