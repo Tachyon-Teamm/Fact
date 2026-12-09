@@ -10,6 +10,7 @@ If the reranker is unavailable we fall back to a lexical score and say so in the
 from __future__ import annotations
 
 import json
+import os
 import logging
 from collections.abc import Callable
 from functools import cache
@@ -81,7 +82,8 @@ def rerank(claim: str, passages: list[Passage], *, score_fn: ScoreFn | None = No
 
     texts = [p.text for p in unique]
     try:
-        scores = (score_fn or cohere_scores)(claim, texts)
+        local = os.environ.get("FC_LOCAL") and score_fn is None
+        scores = (lexical_scores if local else (score_fn or cohere_scores))(claim, texts)
         if len(scores) != len(texts):
             raise ValueError("reranker returned the wrong number of scores")
     except Exception as e:  # noqa: BLE001 — degrade, never fail the claim

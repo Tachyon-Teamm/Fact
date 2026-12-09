@@ -63,6 +63,13 @@ GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+
+
+def _use_ollama() -> bool:
+    return bool(os.environ.get("FC_LOCAL"))
+
+
 def _use_gemini() -> bool:
     """GEMINI_API_KEY set → Google Gemini API (fallback while Bedrock is locked); otherwise Claude on Bedrock."""
     return bool(os.environ.get("GEMINI_API_KEY"))
@@ -72,6 +79,8 @@ def model_id() -> str:
     env = os.environ.get("FC_LLM_MODEL")
     if env:
         return env
+    if _use_ollama():
+        return os.environ.get("OLLAMA_MODEL", "qwen3.5:2b")
     if _use_gemini():
         return GEMINI_DEFAULT_MODEL
     configured = load("models").get("llm", "")
@@ -117,8 +126,37 @@ class GeminiClient:
                                output_tokens=meta.get("candidatesTokenCount", 0)))
 
 
+class OllamaClient:
+    """Local model via Ollama, same `messages.create(...)` shape. JSON schema goes to Ollama's `format`."""
+
+    def __init__(self, base: str = OLLAMA_URL, http: Any = None) -> None:
+        import httpx
+
+        self._base = base.rstrip("/")
+        self._http = http or httpx.Client(timeout=180.0)
+        self.messages = self
+
+    def create(self, *, model: str, max_tokens: int, system: str, messages: list[dict],
+               output_config: dict | None = None, **_: Any) -> Any:
+        fmt = ((output_config or {}).get("format") or {}).get("schema")
+        body = {"model": model, "stream": False, "think": False,
+                "messages": [{"role": "system", "content": system}] + list(messages),
+                "options": {"temperature": 0, "num_predict": max_tokens, "num_ctx": 8192}}
+        if fmt:
+            body["format"] = fmt
+        r = self._http.post(f"{self._base}/api/chat", json=body)
+        r.raise_for_status()
+        data = r.json()
+        stop = "max_tokens" if data.get("done_reason") == "length" else "end_turn"
+        return _Obj(content=[_Obj(type="text", text=(data.get("message") or {}).get("content", ""))],
+                    stop_reason=stop, usage=_Obj(input_tokens=data.get("prompt_eval_count", 0),
+                                                 output_tokens=data.get("eval_count", 0)))
+
+
 @cache
 def _default_client() -> MessagesClient:
+    if _use_ollama():
+        return OllamaClient()
     if _use_gemini():
         return GeminiClient(os.environ["GEMINI_API_KEY"])
     from anthropic import AnthropicBedrockMantle  # pyright: ignore[reportPrivateImportUsage] — documented import

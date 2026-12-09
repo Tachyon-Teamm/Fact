@@ -22,6 +22,8 @@ class MemoryRateLimiter:
         self._lock = threading.Lock()
 
     def allow(self, ip: str) -> bool:
+        if os.environ.get("FC_LOCAL"):
+            return True  # local demo on your own PC: never rate-limit
         key = f"rate#{ip}#{_hour()}"
         with self._lock:
             self._d[key] += 1
