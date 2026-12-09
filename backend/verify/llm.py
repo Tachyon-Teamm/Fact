@@ -59,7 +59,7 @@ class MessagesClient(Protocol):
     messages: Any  # .create(model=..., max_tokens=..., system=..., messages=..., output_config=...)
 
 
-GEMINI_DEFAULT_MODEL = "gemini-2.5-flash"
+GEMINI_DEFAULT_MODEL = "gemini-3.5-flash-lite"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
@@ -138,6 +138,18 @@ def prompt_version(name: str) -> str:
     return hashlib.sha256(prompt(name).encode()).hexdigest()[:8]
 
 
+def _http_detail(e: Exception) -> str:
+    """Status + provider error message for HTTP failures (never the request, so never user input)."""
+    resp = getattr(e, "response", None)
+    if resp is None:
+        return ""
+    try:
+        msg = (resp.json().get("error") or {}).get("message", "")
+    except Exception:  # noqa: BLE001
+        msg = ""
+    return f"status={getattr(resp, 'status_code', '?')} {str(msg)[:200]}"
+
+
 def call_json(system: str, user: str, schema: dict, *, client: MessagesClient | None = None,
               meter: CostMeter | None = None, max_tokens: int = 4000) -> dict:
     """One structured-output call. Returns the parsed JSON object, or raises LLMError after one retry."""
@@ -163,5 +175,5 @@ def call_json(system: str, user: str, schema: dict, *, client: MessagesClient | 
             return data
         except Exception as e:  # noqa: BLE001 — any failure (bad JSON, timeout, API error) gets one retry
             last = e
-            log.warning("llm call failed (attempt %d): %s", attempt + 1, type(e).__name__)
+            log.warning("llm call failed (attempt %d): %s %s", attempt + 1, type(e).__name__, _http_detail(e))
     raise LLMError(f"LLM call failed after retry: {last!r}") from last

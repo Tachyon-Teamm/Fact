@@ -1,6 +1,7 @@
 """YouTube captions via youtube-transcript-api 1.x; Gemini reads the video when YouTube blocks cloud IPs."""
 
 import json
+import logging
 import os
 from urllib.parse import parse_qs, urlparse
 
@@ -69,7 +70,7 @@ def _gemini_transcript(url: str, http=None) -> list[tuple[str, float]] | None:
         return None
     import httpx
 
-    model = os.environ.get("FC_VIDEO_MODEL", "gemini-2.5-flash")
+    model = os.environ.get("FC_VIDEO_MODEL", "gemini-3.5-flash-lite")
     body = {"contents": [{"parts": [{"file_data": {"file_uri": url}}, {"text": _ASK}]}],
             "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": _SCHEMA,
                                  "temperature": 0}}
@@ -80,5 +81,8 @@ def _gemini_transcript(url: str, http=None) -> list[tuple[str, float]] | None:
         parts = r.json()["candidates"][0]["content"]["parts"]
         items = json.loads("".join(p.get("text", "") for p in parts))
         return [(" ".join(str(i["text"]).split()), float(i["start_s"])) for i in items]
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        from backend.verify.llm import _http_detail
+
+        logging.getLogger(__name__).warning("gemini transcript failed: %s %s", type(e).__name__, _http_detail(e))
         return None
