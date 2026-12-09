@@ -1,0 +1,24 @@
+{
+  "extraKnownMarketplaces": {
+    "addy-agent-skills": { "source": { "source": "github", "repo": "addyosmani/agent-skills" } },
+    "taste-skill": { "source": { "source": "github", "repo": "Leonxlnx/taste-skill" } },
+    "autoharness": { "source": { "source": "github", "repo": "tigerless-labs/autoharness" } }
+  },
+  "enabledPlugins": {
+    "superpowers@claude-plugins-official": true,
+    "mattpocock-skills@claude-plugins-official": true,
+    "frontend-design@claude-plugins-official": true,
+    "feature-dev@claude-plugins-official": true,
+    "commit-commands@claude-plugins-official": true,
+    "claude-code-setup@claude-plugins-official": true,
+    "claude-security@claude-plugins-official": true,
+    "security-guidance@claude-plugins-official": true,
+    "firecrawl@claude-plugins-official": true,
+    "deepeval@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true,
+    "pyright-lsp@claude-plugins-official": true,
+    "agent-skills@addy-agent-skills": true,
+    "taste-skill@taste-skill": true,
+    "autoharness@autoharness": true
+  }
+}

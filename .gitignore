@@ -39,3 +39,6 @@ Thumbs.db
 local_data/
 tests/fixtures/inputs/bills/private/
 .claude/settings.local.json
+
+# Claude Code local state (personal, never commit)
+.claude/autoharness/

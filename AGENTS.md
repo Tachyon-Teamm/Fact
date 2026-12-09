@@ -9,7 +9,8 @@ This repo is built by **three people, each working with their own AI agent**. Fo
    3. `docs/DECISIONS.md` (what's decided)
    4. `docs/team/00-overview.md` (ownership & rules)
 2. **Ask your human which workstream they are: A (Platform), B (Ingestion & Funnel) or C (Verification & Pricing)**, unless they've already said. Then read their brief in `docs/team/`.
-3. Work only inside that workstream's **owned paths** (overview §3, `.github/CODEOWNERS`). If you need a change elsewhere, stop and tell your human to coordinate with the owner.
+3. Make sure the team skills are installed (`skills/` → `~/.claude/skills`; see `SKILLS.md`, or run `bash install-skills.sh`).
+4. Work only inside that workstream's **owned paths** (overview §3, `.github/CODEOWNERS`). If you need a change elsewhere, stop and tell your human to coordinate with the owner.
 
 ## 2. Product rules you must never break
 - **The LLM never decides a verdict.** LLMs only extract claims, line items and evidence stance. Code verifies quotes, `backend/verify/scorer.py` decides, and charge checks are pure arithmetic.

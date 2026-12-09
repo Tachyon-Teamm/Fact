@@ -1,4 +1,6 @@
-# Fact Checker: Verified Facts & Fair Charges
+# Fact: Verified Facts & Fair Charges
+
+This checks facts.
 
 An **"Is this true?" engine**. Submit a bill photo, a forwarded message or a YouTube link. Every claim or charge is checked against **official primary sources** and returned as **TRUE / FALSE / MISLEADING / OVERCHARGED / CANNOT VERIFY**, with the source quoted and dated and a clear next step. India first.
 
@@ -15,5 +17,8 @@ An **"Is this true?" engine**. Submit a bill photo, a forwarded message or a You
 | [docs/team/00-overview.md](docs/team/00-overview.md) | Ownership, conventions, checkpoints |
 | [docs/team/](docs/team/) | Per-person briefs: A Platform · B Ingestion & Funnel · C Verification & Pricing |
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents |
+| [memo.md](memo.md) | The original product memo |
+| [SKILLS.md](SKILLS.md) | The team's Claude Code skill stack; run `bash install-skills.sh` |
+| [skills/](skills/) | Team skills (install to `~/.claude/skills`) |
 
 Status: design complete; implementation starts at Checkpoint 1 (foundations).
