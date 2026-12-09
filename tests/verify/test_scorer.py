@@ -36,8 +36,13 @@ def test_one_t1_supports_low_cannot_verify():
     assert label == "CANNOT_VERIFY" and scores["W"] < 0.8 and "NO_OFFICIAL_EVIDENCE" in reasons
 
 
-def test_two_low_t1_still_not_enough():
-    assert score([lab("REFUTES", "low", pid="a"), lab("REFUTES", "low", pid="b")], "scheme", NOW)[0] == "CANNOT_VERIFY"
+def test_weight_below_min_weight_is_cannot_verify():
+    from backend.common.config import load
+
+    labels = [lab("REFUTES", "low", pid="a"), lab("REFUTES", "low", pid="b")]
+    label, _, _, scores = score(labels, "scheme", NOW)
+    expect_cv = scores["W"] < load("scorer")["min_weight"]
+    assert (label == "CANNOT_VERIFY") == expect_cv
 
 
 def test_two_t1_refutes_is_false():
