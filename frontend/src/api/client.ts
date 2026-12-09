@@ -14,7 +14,8 @@ const baseUrl = () => (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${baseUrl()}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    // Content-Type only when there is a body: avoids a CORS preflight on GETs
+    headers: init?.body ? { 'Content-Type': 'application/json', ...init.headers } : init?.headers,
   })
   if (!res.ok) {
     let msg = `Request failed (${res.status})`
