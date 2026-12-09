@@ -53,3 +53,45 @@ def test_redact_helpers():
     from backend.bills.redact import redact_text
     out = redact_text("Call 098765-43210 or a@b.in, Dr. Anil Rao says hi")
     assert "43210" not in out and "a@b.in" not in out and "Anil" not in out
+
+
+def test_signed_amounts_and_percent():
+    from backend.bills.textract import parse_amount
+    assert parse_amount("-45.00") == -45.0
+    assert parse_amount("(45.00)") == -45.0
+    assert parse_amount("- 10") == -10.0
+    assert parse_amount("45.00 CR") == -45.0
+    assert parse_amount("12.5%") is None
+    assert parse_amount("Rs. 1,234.50") == 1234.5
+
+
+def _resp(items, summary=()):
+    return {"ExpenseDocuments": [{"SummaryFields": list(summary), "LineItemGroups": [{"LineItems": [
+        {"LineItemExpenseFields": [{"Type": {"Text": "ITEM"}, "ValueDetection": {"Text": n}},
+                                   {"Type": {"Text": "PRICE"}, "ValueDetection": {"Text": p}}]}
+        for n, p in items]}]}]}
+
+
+def test_negative_and_zero_lines_skipped():
+    _, items = parse_expense(_resp([("Discount offer", "-10.00"), ("Free sample", "0"),
+                                    ("Crocin tab", "(5)"), ("Dolo tab", "30")]))
+    assert [i.name_raw for i in items] == ["Dolo tab"]
+
+
+def test_label_based_redaction_without_summary():
+    from backend.bills.redact import redact_text
+    for s in ["Pt. Name: Ravi Kumar", "Patient: Ravi Kumar", "prescribed by: dr. anil rao",
+              "dr anil rao", "Ref. by - Suma Rao"]:
+        out = redact_text(s)
+        assert not any(w in out.lower() for w in ["ravi", "kumar", "anil", "rao", "suma"]), out
+    _, items = parse_expense(_resp([("Dolo 650 Pt. Name: Ravi Kumar", "30")]))
+    assert "Ravi" not in items[0].name_raw and "Dolo 650" in items[0].name_raw
+
+
+def test_landline_redacted_and_pharmacy_kept():
+    from backend.bills.redact import redact_text
+    for s in ["011-2345 6789", "0124 4567890", "040-23456789"]:
+        assert not any(c.isdigit() for c in redact_text("Call " + s))
+    meta, _ = parse_expense(_resp([], [{"Type": {"Text": "VENDOR_NAME"},
+                                        "ValueDetection": {"Text": "Sai Med 98765 43210"}}]))
+    assert meta.pharmacy_name == "Sai Med"

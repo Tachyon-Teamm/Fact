@@ -35,9 +35,14 @@ def _text(node: dict | None) -> str:
 def parse_amount(s: str | None) -> float | None:
     if not s:
         return None
-    t = re.sub(r"(?i)₹|\binr\b|\brs\b\.?|/-", "", s).replace(",", "")
+    if "%" in s:
+        return None
+    t = re.sub(r"(?i)₹|\binr\b|\brs\b\.?|/-", "", s).replace(",", "").strip()
     m = re.search(r"\d+(?:\.\d+)?", t)
-    return float(m.group()) if m else None
+    if not m:
+        return None
+    neg = bool(re.match(r"^[-−–]", t) or re.match(r"^\(.*\)$", t) or re.search(r"(?i)\bcr\b\.?$", t))
+    return -float(m.group()) if neg else float(m.group())
 
 
 def _docs(response: dict) -> list[dict]:
@@ -82,7 +87,8 @@ def _summary(docs: list[dict]) -> tuple[BillMeta, set[str]]:
     if g:
         meta["gstin"] = g.group()
     clean = {k: redact_text(v, names) for k, v in meta.items() if v}
-    return BillMeta(**{k: v for k, v in clean.items() if v and MASK not in v}), names
+    clean = {k: re.sub(r"\s+", " ", v.replace(MASK, "")).strip(" -,;:") for k, v in clean.items()}
+    return BillMeta(**{k: v for k, v in clean.items() if v}), names
 
 
 def parse_expense(response: dict) -> tuple[BillMeta, list[BillLineItem]]:
@@ -102,7 +108,7 @@ def parse_expense(response: dict) -> tuple[BillMeta, list[BillLineItem]]:
                     f.setdefault(t, v)
                 amount = parse_amount(f.get("PRICE"))
                 name = redact_text(f.get("ITEM", ""), names)
-                if amount is None or not re.search(r"[A-Za-z]{2}", name.replace(MASK, "")):
+                if amount is None or amount <= 0 or not re.search(r"[A-Za-z]{2}", name.replace(MASK, "")):
                     continue
                 items.append(BillLineItem(
                     line_no=len(items) + 1, name_raw=name, qty=parse_amount(f.get("QUANTITY")),
