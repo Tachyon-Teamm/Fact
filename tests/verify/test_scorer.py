@@ -1,11 +1,11 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from backend.common.models import Passage, StanceLabel
 from backend.verify.scorer import recency, score, weight
 
-NOW = datetime(2026, 12, 10, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 10, tzinfo=UTC)
 FRESH = NOW - timedelta(days=10)
 
 
@@ -23,7 +23,7 @@ def test_no_evidence_cannot_verify():
 
 
 def test_one_t1_refutes_high_verified_is_false():
-    label, conf, reasons, scores = score([lab("REFUTES")], "scheme", NOW)
+    label, _, reasons, scores = score([lab("REFUTES")], "scheme", NOW)
     assert label == "FALSE" and reasons == [] and scores["net"] == -1.0
 
 
@@ -61,7 +61,7 @@ def test_not_enough_info_is_ignored():
 
 
 def test_t1_support_and_t1_refute_is_misleading_disagree():
-    label, conf, reasons, scores = score([lab("SUPPORTS", pid="a"), lab("REFUTES", pid="b")], "scheme", NOW)
+    label, conf, reasons, _ = score([lab("SUPPORTS", pid="a"), lab("REFUTES", pid="b")], "scheme", NOW)
     assert label == "MISLEADING" and reasons == ["OFFICIAL_SOURCES_DISAGREE"] and conf == 0.0
 
 

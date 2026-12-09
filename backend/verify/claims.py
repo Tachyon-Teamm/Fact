@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
+from typing import cast
 
 from backend.common.config import load
-from backend.common.models import Claim, InputText
+from backend.common.models import Claim, ClaimType, InputText
 from backend.verify.llm import CostMeter, MessagesClient, call_json, prompt
 from backend.verify.textcheck import verify_span
 
@@ -44,7 +45,7 @@ CLAIMS_SCHEMA = {
 
 # ---------- checkworthiness (ARCHITECTURE §7.4, C's own copy) ----------
 _SENT = re.compile(r"(?<=[.!?।])\s+|\n+")
-_NUMBER = re.compile(r"\d|₹|\brs\.?\b|%|\bpercent\b|\blakh\b|\bcrore\b", re.I)
+_NUMBER = re.compile(r"\d|₹|\brs\.?\b|%|\bpercent\b|\blakh\b|\bcrore\b", re.IGNORECASE)
 _CUES = ("increased", "decreased", "doubled", "causes", "cures", "cure", "rate", "percent", "scheme", "free",
          "kills", "prevents", "banned", "announced", "launched", "giving", "deadline", "price")
 _COMPARE = ("more than", "less than", "highest", "lowest", "never", "always", "100%", "only", "first", "every")
@@ -93,8 +94,8 @@ def top_sentences(text: str, n: int = 20) -> list[str]:
 # ---------- the short-question path ----------
 _QUESTION_PREFIX = re.compile(
     r"^\s*(?:is it (?:true|correct|real) that|is it true|did you know that|fact check:?|verify:?|check:?)\s*",
-    re.I)
-_TYPE_HINTS = [
+    re.IGNORECASE)
+_TYPE_HINTS: list[tuple[ClaimType, tuple[str, ...]]] = [
     ("health", ("cure", "cures", "vaccine", "covid", "cancer", "disease", "medicine", "drug", "virus", "doctor",
                 "health", "diabetes", "infection", "tablet")),
     ("scheme", ("scheme", "yojana", "government is giving", "free ", "subsidy", "registration", "pm ")),
@@ -103,7 +104,7 @@ _TYPE_HINTS = [
 ]
 
 
-def guess_type(text: str) -> str:
+def guess_type(text: str) -> ClaimType:
     s = f" {text.lower()} "
     for t, words in _TYPE_HINTS:
         if any(w in s for w in words):
@@ -166,7 +167,8 @@ def find_claims(inp: InputText, *, client: MessagesClient | None = None,
             continue
         seen.add(key)
         start_s, page = _locate(span, inp)
-        ctype = item.get("claim_type") if item.get("claim_type") in CLAIM_TYPES else "other"
+        raw_type = item.get("claim_type")
+        ctype = cast(ClaimType, raw_type if raw_type in CLAIM_TYPES else "other")
         claim = Claim(claim_id=f"c{len(out) + 1}", text=text, span=span, claim_type=ctype,
                       entities=[e for e in item.get("entities", []) if isinstance(e, str)][:6],
                       start_s=start_s, page=page)
@@ -183,11 +185,8 @@ def extract_claims(inp: InputText, *, client: MessagesClient | None = None,
 
 # ---------- queries ----------
 _STOP = frozenset(
-    "a an the is are was were be been being of to in on for and or but with by at from that this these those it "
-    "its as into than then so such will would can could should may might has have had do does did not no all "
-    "every any some our your their his her they them we you i he she who whom which what when where why how "
-    "forwarded share please today now just also very".split())
-_NUM = re.compile(r"(?:₹|rs\.?\s?)?\d[\d,.]*\s?%?(?:\s?(?:lakh|crore|million|billion))?", re.I)
+    ["a", "an", "the", "is", "are", "was", "were", "be", "been", "being", "of", "to", "in", "on", "for", "and", "or", "but", "with", "by", "at", "from", "that", "this", "these", "those", "it", "its", "as", "into", "than", "then", "so", "such", "will", "would", "can", "could", "should", "may", "might", "has", "have", "had", "do", "does", "did", "not", "no", "all", "every", "any", "some", "our", "your", "their", "his", "her", "they", "them", "we", "you", "i", "he", "she", "who", "whom", "which", "what", "when", "where", "why", "how", "forwarded", "share", "please", "today", "now", "just", "also", "very"])
+_NUM = re.compile(r"(?:₹|rs\.?\s?)?\d[\d,.]*\s?%?(?:\s?(?:lakh|crore|million|billion))?", re.IGNORECASE)
 
 
 def keywords(text: str, limit: int = 10) -> str:

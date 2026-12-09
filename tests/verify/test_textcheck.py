@@ -87,3 +87,24 @@ def test_exact_substring_that_cuts_off_a_negation_fails():
 def test_deep_link_pdf_page():
     assert deep_link("https://nppa.gov.in/a.pdf", "x y z", page=3) == "https://nppa.gov.in/a.pdf#page=3"
     assert deep_link("https://nppa.gov.in/a.PDF?v=1", "x y z") == "https://nppa.gov.in/a.PDF?v=1"
+
+
+HINDI = "पीआईबी फैक्ट चेक: यह दावा फ़र्ज़ी है। भारत सरकार ने ऐसी कोई योजना शुरू नहीं की है। हर महिला को ₹५००० नहीं मिलेंगे।"
+
+
+def test_hindi_exact_quote_verified():
+    ok, s, e = verify_quote("भारत सरकार ने ऐसी कोई योजना शुरू नहीं की है।", HINDI)
+    assert ok and HINDI[s:e] == "भारत सरकार ने ऐसी कोई योजना शुरू नहीं की है।"
+
+
+def test_hindi_dropped_negation_fails():
+    assert not verify_quote("भारत सरकार ने ऐसी कोई योजना शुरू की है।", HINDI)[0]
+
+
+def test_indian_digits_equal_ascii_digits_and_changed_number_fails():
+    assert verify_quote("हर महिला को ₹5000 नहीं मिलेंगे", HINDI)[0]
+    assert not verify_quote("हर महिला को ₹500 नहीं मिलेंगे", HINDI)[0]
+
+
+def test_nukta_forms_normalize_equal():
+    assert normalize("फ़र्ज़ी") == normalize("फ\u093cर्ज\u093cी")

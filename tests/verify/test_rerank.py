@@ -50,5 +50,17 @@ def test_reranker_failure_falls_back_to_lexical():
     assert kept and rejected[0]["reason"].startswith("rerank_unavailable")
 
 
+def test_parse_cohere_orders_by_index_and_accepts_both_key_spellings():
+    import pytest
+
+    from backend.verify.rerank import parse_cohere
+    data = {"results": [{"index": 1, "relevance_score": 0.9}, {"index": 0, "relevanceScore": 0.1}]}
+    assert parse_cohere(data, 2) == [0.1, 0.9]
+    with pytest.raises(TypeError):
+        parse_cohere({"message": "ValidationException"}, 2)
+    with pytest.raises(ValueError):
+        parse_cohere({"results": [{"index": 5, "relevance_score": 0.5}]}, 2)
+
+
 def test_empty_input():
     assert rerank("claim", [], score_fn=lambda c, t: []) == ([], [])

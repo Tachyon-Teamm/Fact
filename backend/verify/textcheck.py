@@ -23,13 +23,19 @@ from backend.common.config import load
 
 _QUOTES = dict.fromkeys(map(ord, "‘’‚‛′`´"), "'") | dict.fromkeys(map(ord, "“”„‟″«»"), '"')
 _DASHES = dict.fromkeys(map(ord, "‐‑‒–—―−"), "-")
-_TRANSLATE = _QUOTES | _DASHES
+_DIGITS = {ord(c): str(i) for script in ("०१२३४५६७८९", "০১২৩৪৫৬৭৮৯", "੦੧੨੩੪੫੬੭੮੯", "૦૧૨૩૪૫૬૭૮૯",
+                                          "௦௧௨௩௪௫௬௭௮௯", "౦౧౨౩౪౫౬౭౮౯", "೦೧೨೩೪೫೬೭೮೯", "൦൧൨൩൪൫൬൭൮൯")
+           for i, c in enumerate(script)}  # Indian-script digits → ASCII, so "५०००" == "5000"
+_TRANSLATE = _QUOTES | _DASHES | _DIGITS
 
-_NEGATIONS = frozenset({
+# English + Hindi negations and "fake" words. Normalized below, so composed/decomposed nukta forms both match.
+_NEGATION_WORDS = (
     "not", "no", "never", "nor", "none", "nobody", "nothing", "neither", "cannot", "without",
     "fake", "false", "untrue", "incorrect", "denied", "denies", "deny",
-})
-_TOKEN = re.compile(r"[a-z]+(?:'[a-z]+)?|\d+(?:[.,]\d+)*")
+    "नहीं", "नही", "न", "ना", "मत", "बिना", "फर्जी", "फ़र्ज़ी", "झूठा", "झूठी", "झूठ", "गलत", "ग़लत",
+    "भ्रामक", "असत्य",
+)
+_TOKEN = re.compile(r"\d+(?:[.,]\d+)*|[^\W\d_][\w\u0900-\u0DFF']*", re.UNICODE)
 
 
 def _norm_char(ch: str) -> str:
@@ -54,8 +60,16 @@ def _normalize_with_map(s: str) -> tuple[str, list[int]]:
 
 
 def normalize(s: str) -> str:
-    """NFKC, unify quotes and dashes, collapse whitespace, lowercase."""
+    """NFKC, unify quotes, dashes and Indian-script digits, collapse whitespace, lowercase."""
     return _normalize_with_map(s)[0]
+
+
+_NEGATIONS = frozenset(normalize(w) for w in _NEGATION_WORDS)
+
+
+def _is_word_char(c: str) -> bool:
+    # Devanagari and other Indic vowel signs are combining marks, not alnum: still part of the word.
+    return c.isalnum() or unicodedata.category(c) in ("Mn", "Mc")
 
 
 def _guard_tokens(norm: str) -> Counter:
@@ -94,14 +108,14 @@ def _match(needle: str, haystack: str, min_score: int, min_words: int) -> tuple[
 
 
 def _widen_to_words(s: str, start: int, end: int) -> tuple[int, int]:
-    while start > 0 and s[start - 1].isalnum():
+    while start > 0 and _is_word_char(s[start - 1]):
         start -= 1
-    while end < len(s) and s[end].isalnum():
+    while end < len(s) and _is_word_char(s[end]):
         end += 1
     return start, end
 
 
-_SENTENCE_END = re.compile(r"[.!?:;\n]")
+_SENTENCE_END = re.compile(r"[.!?:;\n।]")
 
 
 def _negated_just_before(s: str, start: int, n_words: int = 3) -> bool:

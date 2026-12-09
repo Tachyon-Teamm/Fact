@@ -12,6 +12,7 @@
   "quote_min_words": 3,
   "span_min_words": 3,
   "cross_check": false,
+  "deadlines_s": {"_note": "retrieval: per retriever per claim; claim: all claims, counted from when claim checks start", "retrieval": 12, "claim": 30},
   "grounding_min": 0.75,
   "price_per_mtok_usd": {"_note": "Claude Haiku 5.5 list price; confirm Bedrock pricing", "input": 0.10, "output": 0.50},
   "price": {

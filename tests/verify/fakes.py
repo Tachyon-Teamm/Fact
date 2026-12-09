@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 from backend.common.models import Passage
 
-NOW = datetime(2026, 12, 10, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 10, tzinfo=UTC)
 
 
 class FakeLLM:

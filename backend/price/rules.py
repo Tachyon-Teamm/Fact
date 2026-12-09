@@ -15,6 +15,7 @@ the wrong unit count invents overcharges.
 
 from __future__ import annotations
 
+import logging
 import re
 
 from backend.common.config import load
@@ -22,13 +23,15 @@ from backend.common.models import BillLineItem, BillMeta, ChargeCheck, ChargeFin
 from backend.price.match import Reference, default_reference, match_line, split_key
 from backend.verify.next_steps import for_charge
 
+log = logging.getLogger(__name__)
+
 SEVERITY = ["OVER_CEILING", "ABOVE_MRP", "WRONG_GST", "HIGHER_THAN_TYPICAL", "FAIR", "UNMATCHED",
             "UNSUPPORTED_REGION"]
 _OVERCHARGE = {"OVER_CEILING", "ABOVE_MRP", "WRONG_GST"}
 
 GSTIN = re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b")
 PINCODE = re.compile(r"^\s*[1-9]\d{2}\s?\d{3}\s*$")
-RUPEE = re.compile(r"₹|\bRs\.?\b|\bINR\b", re.I)
+RUPEE = re.compile(r"₹|\bRs\.?\b|\bINR\b", re.IGNORECASE)
 INDIAN_STATES = {
     "andhra pradesh", "arunachal pradesh", "assam", "bihar", "chhattisgarh", "goa", "gujarat", "haryana",
     "himachal pradesh", "jharkhand", "karnataka", "kerala", "madhya pradesh", "maharashtra", "manipur",
@@ -214,7 +217,8 @@ def check_charges(meta: BillMeta, lines: list[BillLineItem], viewer_country: str
     for line in lines:
         try:
             out.append(check_line(line, ref, region))
-        except Exception:  # noqa: BLE001 — one malformed line must not sink the bill
+        except Exception as e:  # noqa: BLE001 — one malformed line must not sink the bill
+            log.warning("charge check failed for line %s: %s", line.line_no, type(e).__name__)  # never bill text
             out.append(_finding(line, region, "UNMATCHED", checks=[ChargeCheck(status="UNMATCHED")]))
     return out
 

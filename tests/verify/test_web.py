@@ -27,7 +27,9 @@ def test_tiers_longest_match_wins():
 
 
 def test_search_domains_excludes_bare_tlds_and_publisher_names():
-    assert "gov" not in search_domains() and "pib.gov.in" in search_domains()
+    domains = search_domains()
+    assert "gov" not in domains and "*.gov" not in domains
+    assert {"pib.gov.in", "gov.in", "*.gov.in"} <= set(domains) and len(domains) == len(set(domains))
     assert publisher_for("https://www.who.int/news") == "WHO"
 
 

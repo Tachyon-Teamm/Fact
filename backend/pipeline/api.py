@@ -3,7 +3,7 @@
 import os
 from collections.abc import Callable
 
-from backend.common.models import CheckRequest, CheckResult, Step
+from backend.common.models import CheckRequest, CheckResult, Step, StepName
 from backend.common.samples import sample_result
 
 
@@ -25,8 +25,10 @@ def run_check(req: CheckRequest, report: Callable[[Step], None]) -> CheckResult:
     that claim becomes CANNOT_VERIFY. Each stage is reported once, with done=True.
     """
     if _use_stubs():
-        for name, detail in [("reading", "Reading your input"), ("searching", "Searching official sources"),
-                             ("scoring", "Deciding the verdict")]:
+        stub_steps: list[tuple[StepName, str]] = [
+            ("reading", "Reading your input"), ("searching", "Searching official sources"),
+            ("scoring", "Deciding the verdict")]
+        for name, detail in stub_steps:
             report(Step(name=name, detail=detail, done=True))
         return sample_result()
 

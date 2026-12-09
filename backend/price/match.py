@@ -34,12 +34,12 @@ _FORMS = {
     "inhaler": ("inhaler", "rotacap", "rotacaps"),
 }
 _FORM_OF = {alias: form for form, aliases in _FORMS.items() for alias in aliases}
-_STRENGTH = re.compile(r"(\d+(?:\.\d+)?)\s*(mg|mcg|µg|ug|g|gm|ml|iu|%)(?![a-z])", re.I)
+_STRENGTH = re.compile(r"(\d+(?:\.\d+)?)\s*(mg|mcg|µg|ug|g|gm|ml|iu|%)(?![a-z])", re.IGNORECASE)
 _BARE_NUMBER = re.compile(r"(?<![\d.])(\d{2,4})(?![\d.])")
 _PACK = [
-    re.compile(r"(\d+)\s*[x×]\s*(\d+)", re.I),        # 10x15 → 15 per pack (strips × units)
-    re.compile(r"(\d+)\s*'?\s*s\b", re.I),             # 15's, 15 s
-    re.compile(r"(?:strip|pack|box)\s*of\s*(\d+)", re.I),
+    re.compile(r"(\d+)\s*[x×]\s*(\d+)", re.IGNORECASE),        # 10x15 → 15 per pack (strips × units)
+    re.compile(r"(\d+)\s*'?\s*s\b", re.IGNORECASE),             # 15's, 15 s
+    re.compile(r"(?:strip|pack|box)\s*of\s*(\d+)", re.IGNORECASE),
     # deliberately NOT "<n> tabs": "Dolo 650 Tab" would read as a pack of 650
 ]
 _NOISE = re.compile(r"[^a-z0-9 ]+")

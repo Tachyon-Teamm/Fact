@@ -10,10 +10,11 @@ Never raises: a missing key, a timeout or a bad response gives fewer passages an
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
@@ -21,6 +22,8 @@ import httpx
 from backend.common.config import load
 from backend.common.models import Passage
 from backend.verify.tiers import host_of, publisher_for, search_domains, tier_for
+
+log = logging.getLogger(__name__)
 
 EXA_SEARCH = "https://api.exa.ai/search"
 EXA_CONTENTS = "https://api.exa.ai/contents"
@@ -38,10 +41,10 @@ def _parse_date(s: str | None) -> datetime | None:
     if not s:
         return None
     try:
-        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(s)  # Python 3.11+ parses a trailing Z
     except ValueError:
         return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def chunk(text: str) -> list[tuple[int, int]]:
@@ -83,7 +86,8 @@ def snapshot(text: str) -> str | None:
                 ignore.write_text("*\n")  # local snapshots must never be committed
             (LOCAL_EVIDENCE / f"{sha256(text)}.txt").write_text(text, encoding="utf-8")
         return key
-    except Exception:  # noqa: BLE001 — a failed snapshot must not drop the evidence
+    except Exception as e:  # noqa: BLE001 — a failed snapshot must not drop the evidence
+        log.warning("snapshot failed: %s", type(e).__name__)
         return None
 
 
@@ -117,6 +121,7 @@ def _collect(results: list[dict], queries: list[str], now: datetime, seen: set[s
     passages: list[Passage] = []
     rejected: list[dict] = []
     terms = _terms(queries)
+    pages: list[dict] = []
     for r in results:
         url = r.get("url") or ""
         if not url or url in seen:
@@ -125,10 +130,15 @@ def _collect(results: list[dict], queries: list[str], now: datetime, seen: set[s
         if tier_for(url) not in ("T1", "T1b"):
             rejected.append({"url": url, "reason": "not_allowlisted"})
             continue
-        got = page_to_passages(r, terms, now)
-        if not got:
-            rejected.append({"url": url, "reason": "no_text"})
-        passages.extend(got)
+        pages.append(r)
+    if not pages:
+        return passages, rejected
+    # pages are chunked and snapshotted in parallel: one S3 write each would otherwise add up serially
+    with ThreadPoolExecutor(max_workers=min(8, len(pages))) as pool:
+        for r, got in zip(pages, pool.map(lambda r: page_to_passages(r, terms, now), pages)):
+            if not got:
+                rejected.append({"url": r.get("url"), "reason": "no_text"})
+            passages.extend(got)
     return passages, rejected
 
 
@@ -146,7 +156,7 @@ def search_web(queries: list[str], *, http: httpx.Client | None = None, now: dat
     """Passages (origin="web") from allowlisted official pages, plus rejected items {url, reason}."""
     if not queries:
         return [], []
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     cfg = load("engine")
     own = http is None
     http = http or httpx.Client(timeout=10.0)
@@ -164,6 +174,7 @@ def search_web(queries: list[str], *, http: httpx.Client | None = None, now: dat
                 try:
                     results.extend(fut.result())
                 except Exception as e:  # noqa: BLE001
+                    log.warning("web search failed: %s", type(e).__name__)
                     rejected.append({"url": f"exa:{q}", "reason": f"search_error:{type(e).__name__}"})
         passages, rej = _collect(results, queries, now, set())
         return passages, rejected + rej
@@ -178,13 +189,14 @@ def fetch_pages(urls: list[str], queries: list[str], *, http: httpx.Client | Non
     urls = [u for u in dict.fromkeys(urls) if tier_for(u) in ("T1", "T1b")]
     if not urls:
         return [], []
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     own = http is None
     http = http or httpx.Client(timeout=10.0)
     try:
         results = _exa(http, EXA_CONTENTS, {"urls": urls[:5], "text": {"maxCharacters": 30000}})
         return _collect(results, queries, now, set())
     except Exception as e:  # noqa: BLE001
+        log.warning("page fetch failed: %s", type(e).__name__)
         return [], [{"url": u, "reason": f"fetch_error:{type(e).__name__}"} for u in urls[:5]]
     finally:
         if own:

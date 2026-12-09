@@ -11,22 +11,35 @@ Guarantees:
 
 from __future__ import annotations
 
+import logging
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from backend.common.config import load
 from backend.common.models import (
-    CheckRequest, CheckResult, Claim, InputText, Passage, Step, StepName, Verdict,
+    CheckRequest,
+    CheckResult,
+    Claim,
+    InputText,
+    Passage,
+    Step,
+    StepName,
+    Verdict,
 )
-from backend.verify import factcheck, rerank as rerank_mod, web
+from backend.verify import factcheck, web
+from backend.verify import rerank as rerank_mod
 from backend.verify.claims import FoundClaim, find_claims, make_queries, sentences
 from backend.verify.compose import compose_verdict, error_verdict
-from backend.verify.llm import CostMeter, LLMError, MessagesClient
+from backend.verify.llm import CostMeter, MessagesClient
 from backend.verify.stance import label_stance
 from backend.verify.tiers import tier_for
+
+log = logging.getLogger(__name__)
 
 CLAIM_WORKERS = 5
 
@@ -73,7 +86,7 @@ class Deps:
     rerank_score: Callable | None = None  # None → Cohere on Bedrock
     llm: MessagesClient | None = None  # None → Claude Haiku on Bedrock
     grounding: Callable | None = None
-    now: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
+    now: Callable[[], datetime] = field(default=lambda: datetime.now(UTC))
 
 
 class StageReporter:
@@ -89,40 +102,54 @@ class StageReporter:
             self._seen.add(name)
         try:
             self._report(Step(name=name, detail=detail or STEP_DETAIL[name], done=True))
-        except Exception:  # noqa: BLE001 — a progress-UI failure must never fail the check
-            pass
+        except Exception as e:  # noqa: BLE001 — a progress-UI failure must never fail the check
+            log.warning("progress report failed: %s", type(e).__name__)
 
 
 def _gather(claim: Claim, queries: list[str], deps: Deps) -> tuple[list[Passage], list, dict, list[dict]]:
-    """Corpus + web + fact-check context in parallel. Returns (candidates, context, searched, rejected)."""
+    """Corpus + web + fact-check context in parallel, within the retrieval deadline.
+
+    Returns (candidates, context, searched, rejected). A retriever that errors or misses the deadline
+    contributes nothing and leaves a `search_error` / `timeout` entry in the trace.
+    """
     cfg = load("engine")
+    deadline = cfg["deadlines_s"]["retrieval"]
     rejected: list[dict] = []
 
-    def corpus() -> list[Passage]:
+    def corpus() -> tuple[list[Passage], list[dict]]:
         best: dict[str, Passage] = {}
+        errors: list[dict] = []  # own list: this may still be running after the deadline
         for q in queries:
             try:
                 for p in deps.search_corpus(q, cfg["corpus_k"]):
                     if p.passage_id not in best or p.score > best[p.passage_id].score:
                         best[p.passage_id] = p
             except Exception as e:  # noqa: BLE001
-                rejected.append({"url": f"corpus:{q}", "reason": f"search_error:{type(e).__name__}"})
-        return sorted(best.values(), key=lambda p: -p.score)[: cfg["corpus_k"]]
+                errors.append({"url": f"corpus:{q}", "reason": f"search_error:{type(e).__name__}"})
+        return sorted(best.values(), key=lambda p: -p.score)[: cfg["corpus_k"]], errors
 
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    def result(fut, name: str, empty):
+        try:
+            return fut.result(timeout=deadline)
+        except FutureTimeout:
+            log.warning("%s retrieval timed out for %s", name, claim.claim_id)
+            rejected.append({"url": name, "reason": "timeout"})
+        except Exception as e:  # noqa: BLE001
+            log.warning("%s retrieval failed for %s: %s", name, claim.claim_id, type(e).__name__)
+            rejected.append({"url": name, "reason": f"search_error:{type(e).__name__}"})
+        return empty
+
+    pool = ThreadPoolExecutor(max_workers=3)
+    try:
         f_corpus = pool.submit(corpus)
         f_web = pool.submit(deps.search_web, queries)
         f_fc = pool.submit(deps.search_factchecks, claim.text)
-        corpus_ps = f_corpus.result()
-        try:
-            web_ps, web_rej = f_web.result()
-        except Exception as e:  # noqa: BLE001
-            web_ps, web_rej = [], [{"url": "web", "reason": f"search_error:{type(e).__name__}"}]
-        try:
-            context = f_fc.result()
-        except Exception:  # noqa: BLE001
-            context = []
-    rejected += web_rej
+        corpus_ps, corpus_err = result(f_corpus, "corpus", ([], []))
+        web_ps, web_rej = result(f_web, "web", ([], []))
+        context = result(f_fc, "factcheck", [])
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)  # never wait on a straggler past the deadline
+    rejected += corpus_err + web_rej
 
     lead_ps: list[Passage] = []
     leads = factcheck.official_leads(context)
@@ -161,7 +188,8 @@ def verify_claim(found: FoundClaim, deps: Deps, meter: CostMeter, stage: StageRe
                                   rejected=rejected + rr_rejected, now=deps.now())
         stage("scoring")
         return verdict
-    except Exception:  # noqa: BLE001 — never let one claim sink the result
+    except Exception as e:  # noqa: BLE001 — never let one claim sink the result
+        log.warning("claim %s failed: %s", claim.claim_id, type(e).__name__)  # never log the claim text
         return error_verdict(claim, "ERROR", queries, searched)
 
 
@@ -178,7 +206,7 @@ def run(req: CheckRequest, report: Callable[[Step], None], deps: Deps | None = N
 
     try:
         inp = deps.read_input(req)
-    except Exception:  # noqa: BLE001
+    except Exception:
         stage("reading", "We couldn't read that input")
         raise  # unreadable input is a job error (A shows a friendly message), not a verdict
     stage("reading")
@@ -191,7 +219,8 @@ def run(req: CheckRequest, report: Callable[[Step], None], deps: Deps | None = N
 
     try:
         found = find_claims(inp, client=deps.llm, meter=meter)
-    except LLMError:
+    except Exception as e:  # noqa: BLE001 — LLMError or anything unexpected: degrade, don't crash the job
+        log.warning("claim extraction failed: %s", type(e).__name__)
         stage("finding_claims")
         return CheckResult(input_kind=inp.kind, title=inp.title,
                            verdicts=[error_verdict(_fallback_claim(inp), "ERROR")], cost=meter.as_dict())
@@ -202,6 +231,17 @@ def run(req: CheckRequest, report: Callable[[Step], None], deps: Deps | None = N
                            verdicts=[error_verdict(_fallback_claim(inp), "NO_CHECKABLE_CLAIM")],
                            cost=meter.as_dict())
 
-    with ThreadPoolExecutor(max_workers=min(CLAIM_WORKERS, len(found))) as pool:
-        verdicts = list(pool.map(lambda f: verify_claim(f, deps, meter, stage), found))
+    ends_at = time.monotonic() + load("engine")["deadlines_s"]["claim"]  # one shared deadline, not per wait
+    pool = ThreadPoolExecutor(max_workers=min(CLAIM_WORKERS, len(found)))
+    try:
+        futures = [pool.submit(verify_claim, f, deps, meter, stage) for f in found]
+        verdicts = []
+        for f, fut in zip(found, futures, strict=True):
+            try:
+                verdicts.append(fut.result(timeout=max(0.0, ends_at - time.monotonic())))
+            except FutureTimeout:
+                log.warning("claim %s timed out", f.claim.claim_id)
+                verdicts.append(error_verdict(f.claim, "TIMEOUT", make_queries(f.claim, f.llm_queries)))
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)
     return CheckResult(input_kind=inp.kind, title=inp.title, verdicts=verdicts, cost=meter.as_dict())

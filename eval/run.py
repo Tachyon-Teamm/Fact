@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from backend.common.models import CheckRequest, InputText, Segment  # noqa: E402
+from backend.common.models import CheckRequest, InputText, Segment
 
 CLAIMS = Path(__file__).with_name("claims.jsonl")
 REPORT = Path(__file__).with_name("report.md")

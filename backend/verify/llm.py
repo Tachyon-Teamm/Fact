@@ -10,7 +10,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+import logging
 import os
 import threading
 from dataclasses import dataclass, field
@@ -20,7 +22,10 @@ from typing import Any, Protocol
 
 from backend.common.config import load
 
+log = logging.getLogger(__name__)
+
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
+PROMPT_NAMES = ("claim_extract", "stance")
 DEFAULT_MODEL = "anthropic.claude-haiku-5-5"  # Bedrock ID; config/models.json "llm" (A's file) overrides it
 
 
@@ -44,8 +49,10 @@ class CostMeter:
     def as_dict(self) -> dict:
         p = load("engine").get("price_per_mtok_usd", {"input": 0.10, "output": 0.50})
         usd = (self.input_tokens * p["input"] + self.output_tokens * p["output"]) / 1e6
+        # model + prompt hashes make every result reproducible: which model and which prompt text produced it
         return {"llm_calls": self.llm_calls, "input_tokens": self.input_tokens,
-                "output_tokens": self.output_tokens, "est_usd": round(usd, 5)}
+                "output_tokens": self.output_tokens, "est_usd": round(usd, 5), "model": model_id(),
+                "prompts": {n: prompt_version(n) for n in PROMPT_NAMES}}
 
 
 class MessagesClient(Protocol):
@@ -62,10 +69,11 @@ def model_id() -> str:
 
 @cache
 def _default_client() -> MessagesClient:
-    from anthropic import AnthropicBedrockMantle  # imported lazily: offline tests never need AWS
+    from anthropic import AnthropicBedrockMantle  # pyright: ignore[reportPrivateImportUsage] — documented import
 
-    return AnthropicBedrockMantle(aws_region=load("models").get("region", "us-east-1"), timeout=25.0,
-                                  max_retries=1)
+    # SDK retries off: call_json does exactly one retry itself, so the worst case is 2 calls, not 4.
+    return AnthropicBedrockMantle(aws_region=load("models").get("region", "us-east-1"), timeout=20.0,
+                                  max_retries=0)
 
 
 @cache
@@ -73,12 +81,17 @@ def prompt(name: str) -> str:
     return (PROMPTS_DIR / f"{name}.md").read_text()
 
 
+@cache
+def prompt_version(name: str) -> str:
+    return hashlib.sha256(prompt(name).encode()).hexdigest()[:8]
+
+
 def call_json(system: str, user: str, schema: dict, *, client: MessagesClient | None = None,
               meter: CostMeter | None = None, max_tokens: int = 4000) -> dict:
     """One structured-output call. Returns the parsed JSON object, or raises LLMError after one retry."""
     client = client or _default_client()
     last: Exception | None = None
-    for _attempt in range(2):
+    for attempt in range(2):
         try:
             resp = client.messages.create(
                 model=model_id(),
@@ -98,4 +111,5 @@ def call_json(system: str, user: str, schema: dict, *, client: MessagesClient | 
             return data
         except Exception as e:  # noqa: BLE001 — any failure (bad JSON, timeout, API error) gets one retry
             last = e
+            log.warning("llm call failed (attempt %d): %s", attempt + 1, type(e).__name__)
     raise LLMError(f"LLM call failed after retry: {last!r}") from last

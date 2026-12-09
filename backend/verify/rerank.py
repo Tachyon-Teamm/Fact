@@ -10,6 +10,7 @@ If the reranker is unavailable we fall back to a lexical score and say so in the
 from __future__ import annotations
 
 import json
+import logging
 from collections.abc import Callable
 from functools import cache
 
@@ -17,6 +18,8 @@ from rapidfuzz import fuzz
 
 from backend.common.config import load
 from backend.common.models import Passage
+
+log = logging.getLogger(__name__)
 
 ScoreFn = Callable[[str, list[str]], list[float]]  # (claim, texts) → relevance 0..1, same order
 MAX_DOC_CHARS = 4000
@@ -37,10 +40,21 @@ def cohere_scores(claim: str, texts: list[str]) -> list[float]:
     resp = _bedrock().invoke_model(modelId=load("models").get("rerank", "cohere.rerank-v3-5:0"),
                                    body=json.dumps(body), accept="application/json",
                                    contentType="application/json")
-    data = json.loads(resp["body"].read())
-    scores = [0.0] * len(texts)
-    for r in data.get("results", []):
-        scores[int(r["index"])] = float(r["relevance_score"])
+    return parse_cohere(json.loads(resp["body"].read()), len(texts))
+
+
+def parse_cohere(data: dict, n: int) -> list[float]:
+    """Cohere rerank response → scores in input order. Tolerant of either key spelling; strict on shape."""
+    results = data.get("results")
+    if not isinstance(results, list):
+        raise TypeError("rerank response has no results list")
+    scores = [0.0] * n
+    for r in results:
+        i = int(r["index"])
+        s = r.get("relevance_score", r.get("relevanceScore"))
+        if s is None or not 0 <= i < n:
+            raise ValueError("unexpected rerank result item")
+        scores[i] = float(s)
     return scores
 
 
@@ -71,6 +85,7 @@ def rerank(claim: str, passages: list[Passage], *, score_fn: ScoreFn | None = No
         if len(scores) != len(texts):
             raise ValueError("reranker returned the wrong number of scores")
     except Exception as e:  # noqa: BLE001 — degrade, never fail the claim
+        log.warning("reranker unavailable, using lexical scores: %s", type(e).__name__)
         rejected.append({"url": "(reranker)", "reason": f"rerank_unavailable:{type(e).__name__}; used lexical"})
         scores = lexical_scores(claim, texts)
 

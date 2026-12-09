@@ -121,6 +121,62 @@ def test_retriever_failure_still_gives_a_result():
     assert v.label == "CANNOT_VERIFY" and any(r["reason"].startswith("search_error") for r in v.trace.rejected)
 
 
+def test_slow_retriever_hits_deadline_and_is_traced(monkeypatch):
+    import time
+
+    from backend.common.config import load
+    monkeypatch.setitem(load("engine")["deadlines_s"], "retrieval", 0.2)
+
+    def slow_web(qs):
+        time.sleep(1.5)
+        return [], []
+
+    llm = FakeLLM(claims_reply("Government is giving Rs 5000 to every woman"),
+                  stance_reply(("REFUTES", "No such scheme has been announced by the Government of India.")))
+    d = deps(llm)
+    d.search_web = slow_web
+    t0 = time.monotonic()
+    [v] = run(REQ, lambda s: None, d).verdicts
+    assert time.monotonic() - t0 < 1.0  # did not wait for the straggler
+    assert v.label == "FALSE"  # corpus evidence still decides
+    assert {"url": "web", "reason": "timeout"} in v.trace.rejected
+
+
+def test_slow_claim_becomes_timeout_verdict(monkeypatch):
+    import time
+
+    from backend.common.config import load
+    monkeypatch.setitem(load("engine")["deadlines_s"], "claim", 0.3)
+
+    def slow_corpus(q, k=30):
+        time.sleep(1.5)
+        return []
+
+    d = deps(FakeLLM(claims_reply("Government is giving Rs 5000 to every woman")))
+    d.search_corpus = slow_corpus
+    t0 = time.monotonic()
+    [v] = run(REQ, lambda s: None, d).verdicts
+    assert time.monotonic() - t0 < 1.0
+    assert v.label == "CANNOT_VERIFY" and v.reason_codes == ["TIMEOUT"]
+
+
+def test_unexpected_extraction_error_degrades(monkeypatch):
+    import backend.pipeline.engine as eng
+
+    def boom(*a, **k):
+        raise KeyError("not an LLMError")
+
+    monkeypatch.setattr(eng, "find_claims", boom)
+    [v] = run(REQ, lambda s: None, deps(FakeLLM())).verdicts
+    assert v.label == "CANNOT_VERIFY" and v.reason_codes == ["ERROR"]
+
+
+def test_cost_records_model_and_prompt_versions():
+    llm = FakeLLM(claims_reply("Government is giving Rs 5000 to every woman"), stance_reply())
+    cost = run(REQ, lambda s: None, deps(llm)).cost
+    assert cost["model"] and set(cost["prompts"]) == {"claim_extract", "stance"}
+
+
 def test_bill_path_uses_price_rules():
     meta = BillMeta(state="MH")
     lines = [BillLineItem(line_no=1, name_raw="Zyxo 10 Tab 10's", amount=10.0)]

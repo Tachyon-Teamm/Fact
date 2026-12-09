@@ -7,13 +7,16 @@ official page. That way a fact-checker can lead us to proof without being the pr
 
 from __future__ import annotations
 
+import logging
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import httpx
 
 from backend.common.models import Citation, Stance
 from backend.verify.tiers import host_of, tier_for
+
+log = logging.getLogger(__name__)
 
 ENDPOINT = "https://factchecktools.googleapis.com/v1alpha1/claims:search"
 _REFUTE = ("false", "fake", "misleading", "incorrect", "wrong", "hoax", "untrue", "not true", "no evidence",
@@ -35,10 +38,10 @@ def _date(s: str | None) -> datetime | None:
     if not s:
         return None
     try:
-        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        dt = datetime.fromisoformat(s)  # Python 3.11+ parses a trailing Z
     except ValueError:
         return None
-    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def parse(payload: dict, limit: int = 5) -> list[Citation]:
@@ -74,7 +77,8 @@ def search_factchecks(claim_text: str, *, http: httpx.Client | None = None) -> l
                                        "key": key})
         r.raise_for_status()
         return parse(r.json())
-    except Exception:  # noqa: BLE001
+    except Exception as e:  # noqa: BLE001
+        log.warning("fact-check lookup failed: %s", type(e).__name__)
         return []
     finally:
         if own:

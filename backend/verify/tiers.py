@@ -22,7 +22,7 @@ KNOWN_PUBLISHERS = {
 
 def host_of(url: str) -> str:
     host = (urlparse(url).hostname or "").lower().rstrip(".")
-    return host[4:] if host.startswith("www.") else host
+    return host.removeprefix("www.")
 
 
 def _matches(host: str, domain: str) -> bool:
@@ -51,6 +51,14 @@ def publisher_for(url: str) -> str:
 
 
 def search_domains() -> list[str]:
-    """Domains to hand the web search provider: T1 + T1b, dotted entries only (no bare TLDs)."""
+    """Domains for the web search provider: T1 + T1b, dotted entries only (no bare TLDs).
+
+    Each entry is sent as `d` and `*.d`: Exa documents the wildcard as the way to include subdomains, so
+    `gov.in` alone might not cover pib.gov.in or a ministry site we haven't listed by name.
+    """
     cfg = load("source_weights")
-    return [d for d in cfg.get("T1", []) + cfg.get("T1b", []) if "." in d]
+    out: list[str] = []
+    for d in cfg.get("T1", []) + cfg.get("T1b", []):
+        if "." in d:
+            out += [d, f"*.{d}"]
+    return list(dict.fromkeys(out))

@@ -10,10 +10,10 @@ All constants come from config/scorer.json and config/source_weights.json.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from backend.common.models import ClaimLabel, Passage, StanceLabel
 from backend.common.config import load
+from backend.common.models import ClaimLabel, Passage, StanceLabel
 
 # T1b (peer-reviewed research) counts only for these claim types (ARCHITECTURE §8.3).
 T1B_CLAIM_TYPES = frozenset({"scientific", "health"})
@@ -21,7 +21,7 @@ _EPS = 1e-9  # so 0.9·1·0.9-style float noise never flips a threshold
 
 
 def _utc(dt: datetime) -> datetime:
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
 
 
 def recency(published_at: datetime | None, claim_type: str, now: datetime) -> float:
