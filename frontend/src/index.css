@@ -27,6 +27,15 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  /* verdict tones: dark text on a soft fill (all >= 6:1), always paired with an icon and a word */
+  --color-v-false: #9b1c13;
+  --color-v-false-soft: #fbeceb;
+  --color-v-true: #1d6a3a;
+  --color-v-true-soft: #e8f3eb;
+  --color-v-warn: #7a4a00;
+  --color-v-warn-soft: #fcf1dc;
+  --color-v-unknown: #4d4943;
+  --color-v-unknown-soft: #efedea;
 }
 
 :root {
@@ -57,5 +66,19 @@
   }
   body {
     @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  a {
+    @apply underline-offset-2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
