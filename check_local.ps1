@@ -13,6 +13,11 @@ catch { Fail "Ollama is not running. Start the Ollama app."; exit 1 }
 # 2. Model pulled
 $tags = (Invoke-RestMethod http://localhost:11434/api/tags).models.name
 if ($tags -contains $Model) { Pass "Model $Model is pulled" } else { Fail "Model $Model missing. Run: ollama pull $Model" }
+if ($tags -contains "nomic-embed-text:latest") { Pass "Embedding model nomic-embed-text is pulled" } else { Fail "Embedding model missing. Run: ollama pull nomic-embed-text" }
+
+# 2b. Web search reachable from this PC
+try { $null = Invoke-WebRequest -Method Post https://html.duckduckgo.com/html/ -Body @{q="who.int"} -UseBasicParsing -TimeoutSec 8; Pass "Web search (DuckDuckGo) reachable" }
+catch { Write-Host "[WARN] Web search not reachable: checks will use the corpus on disk only" -ForegroundColor Yellow }
 
 # 3. Model answers
 try {

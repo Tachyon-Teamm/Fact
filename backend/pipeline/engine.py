@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import os
 import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -113,7 +114,7 @@ def _gather(claim: Claim, queries: list[str], deps: Deps) -> tuple[list[Passage]
     contributes nothing and leaves a `search_error` / `timeout` entry in the trace.
     """
     cfg = load("engine")
-    deadline = cfg["deadlines_s"]["retrieval"]
+    deadline = float(os.environ.get("FC_RETRIEVAL_S") or cfg["deadlines_s"]["retrieval"])
     rejected: list[dict] = []
 
     def corpus() -> tuple[list[Passage], list[dict]]:
@@ -231,7 +232,7 @@ def run(req: CheckRequest, report: Callable[[Step], None], deps: Deps | None = N
                            verdicts=[error_verdict(_fallback_claim(inp), "NO_CHECKABLE_CLAIM")],
                            cost=meter.as_dict())
 
-    ends_at = time.monotonic() + load("engine")["deadlines_s"]["claim"]  # one shared deadline, not per wait
+    ends_at = time.monotonic() + float(os.environ.get("FC_CLAIM_S") or load("engine")["deadlines_s"]["claim"])  # one shared deadline, not per wait
     pool = ThreadPoolExecutor(max_workers=min(CLAIM_WORKERS, len(found)))
     try:
         futures = [pool.submit(verify_claim, f, deps, meter, stage) for f in found]

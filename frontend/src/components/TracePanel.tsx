@@ -84,7 +84,8 @@ export function TracePanel({ trace }: { trace: Trace }) {
             <SearchedCounts searched={trace.searched} />
           </section>
           <Table rows={trace.kept} caption="Kept" />
-          <Table rows={trace.rejected} caption="Rejected" />
+          <FilteredSummary rows={trace.rejected} />
+          <Table rows={trace.rejected.filter((r) => !ROUTINE[reasonOf(r)])} caption="Problems" />
           {scores.length > 0 && (
             <section>
               <h4 className="mb-1.5 text-[13px] font-medium">Scores</h4>
@@ -101,5 +102,36 @@ export function TracePanel({ trace }: { trace: Trace }) {
         </div>
       </CollapsibleContent>
     </Collapsible>
+  )
+}
+
+// Routine filtering steps, not errors: summarised in one line instead of a long table.
+const ROUTINE: Record<string, string> = {
+  domain_cap: 'enough from that site already',
+  below_top_k: 'ranked lower',
+  duplicate: 'duplicate',
+  not_allowlisted: 'not an official source',
+  low_relevance: 'not relevant',
+  rerank_unavailable: 'simple ranking used',
+}
+
+function reasonOf(r: Record<string, unknown>): string {
+  return String(r.reason ?? '').split(':')[0]
+}
+
+function FilteredSummary({ rows }: { rows: Record<string, unknown>[] }) {
+  const counts = new Map<string, number>()
+  for (const r of rows) {
+    const k = reasonOf(r)
+    if (ROUTINE[k]) counts.set(k, (counts.get(k) ?? 0) + 1)
+  }
+  if (!counts.size) return null
+  return (
+    <section>
+      <h4 className="mb-1.5 text-[13px] font-medium">Filtered out</h4>
+      <p className="text-[13px] text-muted-foreground">
+        {[...counts].map(([k, n]) => `${n} ${ROUTINE[k]}`).join(' · ')}
+      </p>
+    </section>
   )
 }

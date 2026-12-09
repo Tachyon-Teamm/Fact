@@ -158,9 +158,9 @@ def search_web(queries: list[str], *, http: httpx.Client | None = None, now: dat
         return [], []
     now = now or datetime.now(UTC)
     if os.environ.get("FC_LOCAL"):
-        if os.environ.get("FC_WEB_SEARCH") == "ddg":
-            return search_web_free(queries, now=now)
-        return [], []  # local mode: the official corpus on disk only
+        if os.environ.get("FC_WEB_SEARCH") == "off":
+            return [], []  # local mode, offline: the official corpus on disk only
+        return search_web_free(queries, now=now)  # keyless DuckDuckGo from this PC's own connection
     if not os.environ.get("EXA_API_KEY"):
         return search_web_free(queries, now=now)
     cfg = load("engine")

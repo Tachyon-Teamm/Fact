@@ -33,8 +33,8 @@ describe('VerdictCard (job_done_claims.json)', () => {
     expect(within(trace).getByText('PIB fact check Rs 5000 women')).toBeInTheDocument()
     expect(within(trace).getByText('corpus')).toBeInTheDocument()
     expect(within(trace).getByText('30')).toBeInTheDocument()
-    expect(within(trace).getByText('https://example-blog.com/post')).toBeInTheDocument()
-    expect(within(trace).getByText('not_allowlisted')).toBeInTheDocument()
+    // routine filtering is summarised in plain words, not listed as a problem
+    expect(within(trace).getByText(/1 not an official source/)).toBeInTheDocument()
     expect(within(trace).getByText('S_ref')).toBeInTheDocument()
   })
 

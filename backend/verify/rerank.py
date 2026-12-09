@@ -83,7 +83,7 @@ def rerank(claim: str, passages: list[Passage], *, score_fn: ScoreFn | None = No
     texts = [p.text for p in unique]
     try:
         local = os.environ.get("FC_LOCAL") and score_fn is None
-        scores = (lexical_scores if local else (score_fn or cohere_scores))(claim, texts)
+        scores = (local_scores if local else (score_fn or cohere_scores))(claim, texts)
         if len(scores) != len(texts):
             raise ValueError("reranker returned the wrong number of scores")
     except Exception as e:  # noqa: BLE001 — degrade, never fail the claim
@@ -91,20 +91,57 @@ def rerank(claim: str, passages: list[Passage], *, score_fn: ScoreFn | None = No
         rejected.append({"url": "(reranker)", "reason": f"rerank_unavailable:{type(e).__name__}; used lexical"})
         scores = lexical_scores(claim, texts)
 
+    cap = int(os.environ.get("FC_MAX_PER_DOMAIN") or cfg["max_per_domain"])
+    keep = int(os.environ.get("FC_RERANK_KEEP") or cfg["rerank_keep"])
     ranked = sorted(zip(unique, scores), key=lambda ps: -ps[1])
     kept: list[Passage] = []
     per_domain: dict[str, int] = {}
     for p, s in ranked:
         s = round(float(s), 4)
-        if s < cfg["min_rerank"]:
+        if s < float(os.environ.get("FC_MIN_RERANK") or cfg["min_rerank"]):
             rejected.append({"url": p.url, "reason": "low_relevance", "rerank": s})
             continue
-        if per_domain.get(p.domain, 0) >= cfg["max_per_domain"]:
+        if per_domain.get(p.domain, 0) >= cap:
             rejected.append({"url": p.url, "reason": "domain_cap", "rerank": s})
             continue
-        if len(kept) >= cfg["rerank_keep"]:
+        if len(kept) >= keep:
             rejected.append({"url": p.url, "reason": "below_top_k", "rerank": s})
             continue
         per_domain[p.domain] = per_domain.get(p.domain, 0) + 1
         kept.append(p.model_copy(update={"score": s}))
     return kept, rejected
+
+
+# ---------- local mode: semantic scores from an Ollama embedding model ----------
+LOCAL_EMBED_MODEL = os.environ.get("OLLAMA_EMBED_MODEL", "nomic-embed-text")
+
+
+def _ollama_embed(texts: list[str]) -> list[list[float]]:
+    import httpx
+
+    from backend.verify.llm import OLLAMA_URL
+
+    r = httpx.post(f"{OLLAMA_URL}/api/embed", json={"model": LOCAL_EMBED_MODEL, "input": texts}, timeout=120.0)
+    r.raise_for_status()
+    return r.json()["embeddings"]
+
+
+def local_scores(claim: str, texts: list[str]) -> list[float]:
+    """Cosine similarity (claim vs passage) from a local embedding model, blended with the lexical score so
+    exact names and numbers still count. Falls back to lexical alone if Ollama has no embedding model."""
+    lex = lexical_scores(claim, texts)
+    try:
+        vecs = _ollama_embed([f"search_query: {claim}"] + [f"search_document: {t[:MAX_DOC_CHARS]}" for t in texts])
+    except Exception as e:  # noqa: BLE001
+        log.warning("local embeddings unavailable, lexical only: %s", type(e).__name__)
+        return lex
+    import math
+
+    q = vecs[0]
+    qn = math.sqrt(sum(x * x for x in q)) or 1.0
+    out = []
+    for v, lx in zip(vecs[1:], lex):
+        vn = math.sqrt(sum(x * x for x in v)) or 1.0
+        cos = sum(a * b for a, b in zip(q, v)) / (qn * vn)
+        out.append(round(0.7 * max(0.0, cos) + 0.3 * lx, 4))
+    return out
