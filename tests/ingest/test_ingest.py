@@ -442,3 +442,25 @@ def test_is_bill_split_name_and_amount_lines():
     assert text.is_bill_text(raw)
     assert not text.is_bill_text("Hello\n45.00\n30.00")
     assert not text.is_bill_text("Apollo Pharmacy\nTotal\n75.00\nGST\n3.00\nSubtotal\n72.00")
+
+
+def test_youtube_blocked_falls_back_to_gemini(monkeypatch):
+    from youtube_transcript_api import RequestBlocked
+
+    from backend.ingest import youtube
+
+    class Api:
+        def fetch(self, vid, languages):
+            raise RequestBlocked(vid)
+
+    monkeypatch.setattr(youtube, "YouTubeTranscriptApi", Api)
+    monkeypatch.setattr(youtube, "_gemini_transcript", lambda url: [("Hello there.", 0.0), ("Bye.", 4.5)])
+    out = youtube.read_youtube("https://youtu.be/abc")
+    assert [s.text for s in out.segments] == ["Hello there.", "Bye."] and out.segments[1].start_s == 4.5
+
+
+def test_gemini_transcript_none_without_key(monkeypatch):
+    from backend.ingest import youtube
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    assert youtube._gemini_transcript("https://youtu.be/abc") is None

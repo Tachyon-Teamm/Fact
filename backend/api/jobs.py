@@ -95,8 +95,16 @@ def run_job(job_id: str, req: CheckRequest) -> None:
     except Exception as e:  # noqa: BLE001
         log.error("job %s failed: %s", job_id, type(e).__name__)  # never log input text
         job.status = "error"
-        job.error = FRIENDLY_ERROR
+        job.error = INPUT_ERRORS.get(str(e), FRIENDLY_ERROR) if isinstance(e, ValueError) else FRIENDLY_ERROR
     store.put(job)
+
+
+# B's readers raise ValueError(<code>); these are safe, fixed texts (never echo input).
+INPUT_ERRORS = {
+    "no_captions": "This video has no captions we can read. Paste what it says, or a web link, instead.",
+    "transcript_unavailable": "We couldn't get this video's captions right now. Paste what it says, "
+                              "or a web link, instead.",
+}
 
 
 def start_job(req: CheckRequest) -> str:

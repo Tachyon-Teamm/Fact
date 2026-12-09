@@ -1,5 +1,7 @@
-"""YouTube captions via youtube-transcript-api 1.x."""
+"""YouTube captions via youtube-transcript-api 1.x; Gemini reads the video when YouTube blocks cloud IPs."""
 
+import json
+import os
 from urllib.parse import parse_qs, urlparse
 
 from youtube_transcript_api import CouldNotRetrieveTranscript, RequestBlocked, YouTubeTranscriptApi
@@ -35,12 +37,15 @@ def read_youtube(url: str) -> InputText:
     try:
         snippets = YouTubeTranscriptApi().fetch(vid, languages=LANGS)
         rows = [(" ".join(str(s.text).split()), float(s.start)) for s in snippets]
-    except RequestBlocked:  # also IpBlocked (subclass)
-        raise ValueError("transcript_unavailable") from None
-    except CouldNotRetrieveTranscript:
-        raise ValueError("no_captions") from None
+    except CouldNotRetrieveTranscript as e:
+        # RequestBlocked/IpBlocked (AWS IPs) are subclasses: try Gemini, which reads YouTube links directly
+        rows = _gemini_transcript(url)
+        if rows is None:
+            raise ValueError("transcript_unavailable" if isinstance(e, RequestBlocked) else "no_captions") from None
     except Exception:
-        raise ValueError("transcript_unavailable") from None
+        rows = _gemini_transcript(url)
+        if rows is None:
+            raise ValueError("transcript_unavailable") from None
     segs = [
         Segment(seg_id=f"s{i}", text=t, start_s=st)
         for i, (t, st) in enumerate(((t, s) for t, s in rows if t), 1)
@@ -48,3 +53,32 @@ def read_youtube(url: str) -> InputText:
     if not segs:
         raise ValueError("no_captions")
     return InputText(kind="youtube", source_url=url, segments=segs)
+
+
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+_SCHEMA = {"type": "array", "items": {"type": "object", "properties": {
+    "start_s": {"type": "number"}, "text": {"type": "string"}}, "required": ["start_s", "text"]}}
+_ASK = ("Transcribe the speech in this video verbatim, in its original language. Return JSON: a list of "
+        "sentences, each with start_s (seconds from the start) and text. Do not summarise or add anything.")
+
+
+def _gemini_transcript(url: str, http=None) -> list[tuple[str, float]] | None:
+    """Verbatim transcript from Gemini, or None when no GEMINI_API_KEY or the call fails."""
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        return None
+    import httpx
+
+    model = os.environ.get("FC_VIDEO_MODEL", "gemini-2.5-flash")
+    body = {"contents": [{"parts": [{"file_data": {"file_uri": url}}, {"text": _ASK}]}],
+            "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": _SCHEMA,
+                                 "temperature": 0}}
+    try:
+        client = http or httpx.Client(timeout=120.0)
+        r = client.post(GEMINI_URL.format(model=model), json=body, headers={"x-goog-api-key": key})
+        r.raise_for_status()
+        parts = r.json()["candidates"][0]["content"]["parts"]
+        items = json.loads("".join(p.get("text", "") for p in parts))
+        return [(" ".join(str(i["text"]).split()), float(i["start_s"])) for i in items]
+    except Exception:  # noqa: BLE001
+        return None

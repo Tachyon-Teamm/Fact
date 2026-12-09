@@ -196,3 +196,18 @@ def test_client_ip_from_lambda_event(monkeypatch):
         client = None
 
     assert app_mod.client_ip(Req()) == "1.2.3.4"
+
+
+def test_video_error_gets_specific_message(monkeypatch):
+    from backend.api import jobs
+    from backend.common.models import CheckRequest, Job
+
+    def boom(req, report):
+        raise ValueError("transcript_unavailable")
+
+    monkeypatch.setattr(jobs, "run_check", boom)
+    store = jobs.get_store()
+    store.put(Job(job_id="v1", status="queued"))
+    jobs.run_job("v1", CheckRequest(url="https://youtu.be/x", client_id="00000000-0000-0000-0000-000000000000"))
+    j = store.get("v1")
+    assert j.status == "error" and "captions" in j.error
