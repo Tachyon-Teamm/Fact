@@ -1,0 +1,46 @@
+# Replace OWNER_A / OWNER_B / OWNER_C with real GitHub usernames (prefixed with @) before enabling branch protection.
+# Later rules override earlier ones.
+
+*                                   OWNER_A OWNER_B OWNER_C
+
+/frontend/                          OWNER_A
+/infra/app.py                       OWNER_A
+/infra/stacks/data_stack.py         OWNER_A
+/infra/stacks/platform_stack.py     OWNER_A
+/backend/common/                    OWNER_A
+/backend/api/                       OWNER_A
+/backend/router/                    OWNER_A
+/backend/notify/                    OWNER_A
+/backend/compose/                   OWNER_A
+/backend/actions/                   OWNER_A
+/tests/fixtures/                    OWNER_A
+/tests/integration/                 OWNER_A
+/.github/                           OWNER_A
+/config/limits.json                 OWNER_A
+/config/models.json                 OWNER_A
+/config/next_steps.json             OWNER_A
+/config/authorities.json            OWNER_A
+
+/infra/stacks/ingest_stack.py       OWNER_B
+/backend/ingest/                    OWNER_B
+/backend/funnel/                    OWNER_B
+/backend/search/                    OWNER_B
+/data/loaders/                      OWNER_B
+/config/checkworthy.json            OWNER_B
+
+/infra/stacks/verify_stack.py       OWNER_C
+/backend/verify/                    OWNER_C
+/backend/price/                     OWNER_C
+/eval/                              OWNER_C
+/prompts/claim_extract.md           OWNER_C
+/prompts/stance.md                  OWNER_C
+/prompts/drug_normalize.md          OWNER_C
+/config/source_weights.json         OWNER_C
+/config/scorer.json                 OWNER_C
+/config/price.json                  OWNER_C
+
+# Shared contract and product docs: all three must approve
+/backend/common/models.py           OWNER_A OWNER_B OWNER_C
+/docs/PRODUCT.md                    OWNER_A OWNER_B OWNER_C
+/docs/DECISIONS.md                  OWNER_A OWNER_B OWNER_C
+/docs/ARCHITECTURE.md               OWNER_A OWNER_B OWNER_C

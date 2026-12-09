@@ -1,0 +1,41 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# CDK
+infra/cdk.out/
+cdk.context.json
+
+# Node / Expo
+node_modules/
+frontend/.expo/
+frontend/dist/
+frontend/web-build/
+frontend/android/
+frontend/ios/
+*.apk
+*.aab
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+*.pem
+*.keystore
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Local data (never commit real bills / PII)
+local_data/
+tests/fixtures/inputs/bills/private/
+.claude/settings.local.json

@@ -1,0 +1,19 @@
+# Fact Checker: Verified Facts & Fair Charges
+
+An **"Is this true?" engine**. Submit a bill photo, a forwarded message or a YouTube link. Every claim or charge is checked against **official primary sources** and returned as **TRUE / FALSE / MISLEADING / OVERCHARGED / CANNOT VERIFY**, with the source quoted and dated and a clear next step. India first.
+
+- **Web + Android** from one Expo (React Native) codebase.
+- **Hosted entirely on AWS:** Amplify, Cognito, API Gateway, Lambda, Step Functions, Textract, Transcribe, Bedrock, S3 Vectors, DynamoDB.
+- **Not an LLM wrapper:** AI reads and extracts; our own code decides.
+
+## Start here
+| Doc | Purpose |
+|---|---|
+| [docs/PRODUCT.md](docs/PRODUCT.md) | What we're building and why |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
+| [docs/team/00-overview.md](docs/team/00-overview.md) | Ownership, conventions, checkpoints |
+| [docs/team/](docs/team/) | Per-person briefs: A Platform · B Ingestion & Funnel · C Verification & Pricing |
+| [AGENTS.md](AGENTS.md) | Rules for AI coding agents |
+
+Status: design complete; implementation starts at Checkpoint 1 (foundations).
