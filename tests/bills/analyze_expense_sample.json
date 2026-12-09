@@ -1,0 +1,252 @@
+{
+ "ExpenseDocuments": [
+  {
+   "SummaryFields": [
+    {
+     "Type": {
+      "Text": "VENDOR_NAME"
+     },
+     "ValueDetection": {
+      "Text": "Sample Test Pharmacy"
+     }
+    },
+    {
+     "Type": {
+      "Text": "ADDRESS"
+     },
+     "ValueDetection": {
+      "Text": "12 Test Road, Pune, Maharashtra 411001"
+     }
+    },
+    {
+     "Type": {
+      "Text": "INVOICE_RECEIPT_DATE"
+     },
+     "ValueDetection": {
+      "Text": "12/03/2025"
+     }
+    },
+    {
+     "Type": {
+      "Text": "OTHER"
+     },
+     "ValueDetection": {
+      "Text": "GSTIN 27ABCDE1234F1Z5"
+     },
+     "LabelDetection": {
+      "Text": "GST No"
+     }
+    },
+    {
+     "Type": {
+      "Text": "RECEIVER_NAME"
+     },
+     "ValueDetection": {
+      "Text": "Ravi Kumar Testname"
+     },
+     "LabelDetection": {
+      "Text": "Patient"
+     }
+    },
+    {
+     "Type": {
+      "Text": "OTHER"
+     },
+     "ValueDetection": {
+      "Text": "+91 98765 43210"
+     },
+     "LabelDetection": {
+      "Text": "Phone"
+     }
+    },
+    {
+     "Type": {
+      "Text": "OTHER"
+     },
+     "ValueDetection": {
+      "Text": "patient@example.com"
+     },
+     "LabelDetection": {
+      "Text": "Email"
+     }
+    },
+    {
+     "Type": {
+      "Text": "OTHER"
+     },
+     "ValueDetection": {
+      "Text": "Dr. Test Doctor"
+     },
+     "LabelDetection": {
+      "Text": "Prescribed by"
+     }
+    },
+    {
+     "Type": {
+      "Text": "TOTAL"
+     },
+     "ValueDetection": {
+      "Text": "Rs. 238.50"
+     }
+    }
+   ],
+   "LineItemGroups": [
+    {
+     "LineItems": [
+      {
+       "LineItemExpenseFields": [
+        {
+         "Type": {
+          "Text": "ITEM"
+         },
+         "ValueDetection": {
+          "Text": "Paracetamol 650 Tab 15's"
+         }
+        },
+        {
+         "Type": {
+          "Text": "QUANTITY"
+         },
+         "ValueDetection": {
+          "Text": "2"
+         }
+        },
+        {
+         "Type": {
+          "Text": "UNIT_PRICE"
+         },
+         "ValueDetection": {
+          "Text": "45.00"
+         }
+        },
+        {
+         "Type": {
+          "Text": "OTHER"
+         },
+         "ValueDetection": {
+          "Text": "47.00"
+         },
+         "LabelDetection": {
+          "Text": "MRP"
+         }
+        },
+        {
+         "Type": {
+          "Text": "PRICE"
+         },
+         "ValueDetection": {
+          "Text": "₹ 90.00"
+         }
+        }
+       ]
+      },
+      {
+       "LineItemExpenseFields": [
+        {
+         "Type": {
+          "Text": "ITEM"
+         },
+         "ValueDetection": {
+          "Text": "Amoxicillin 500 Cap 10's"
+         }
+        },
+        {
+         "Type": {
+          "Text": "QUANTITY"
+         },
+         "ValueDetection": {
+          "Text": "1"
+         }
+        },
+        {
+         "Type": {
+          "Text": "UNIT_PRICE"
+         },
+         "ValueDetection": {
+          "Text": "1,120.50"
+         }
+        },
+        {
+         "Type": {
+          "Text": "PRICE"
+         },
+         "ValueDetection": {
+          "Text": "Rs. 1,120.50"
+         }
+        }
+       ]
+      },
+      {
+       "LineItemExpenseFields": [
+        {
+         "Type": {
+          "Text": "ITEM"
+         },
+         "ValueDetection": {
+          "Text": "Cetirizine 10mg Tab 10's - Dr. Test Doctor"
+         }
+        },
+        {
+         "Type": {
+          "Text": "QUANTITY"
+         },
+         "ValueDetection": {
+          "Text": "1"
+         }
+        },
+        {
+         "Type": {
+          "Text": "PRICE"
+         },
+         "ValueDetection": {
+          "Text": "INR 28.00"
+         }
+        }
+       ]
+      },
+      {
+       "LineItemExpenseFields": [
+        {
+         "Type": {
+          "Text": "ITEM"
+         },
+         "ValueDetection": {
+          "Text": "Ravi Kumar Testname 98765 43210"
+         }
+        },
+        {
+         "Type": {
+          "Text": "QUANTITY"
+         },
+         "ValueDetection": {
+          "Text": "1"
+         }
+        },
+        {
+         "Type": {
+          "Text": "PRICE"
+         },
+         "ValueDetection": {
+          "Text": "5.00"
+         }
+        }
+       ]
+      },
+      {
+       "LineItemExpenseFields": [
+        {
+         "Type": {
+          "Text": "ITEM"
+         },
+         "ValueDetection": {
+          "Text": "Bill note, no amount"
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
