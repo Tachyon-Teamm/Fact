@@ -54,6 +54,8 @@
 ## 5. The experience
 
 ### 5.1 Shape: search-style entry, conversational follow-up
+
+> ⚠️ **Superseded by D-025:** the UI is a **chat thread (ChatGPT/Perplexity style)**. Answers appear inline as verdict cards with numbered citations, an evidence map, a sources panel and a "How we checked" trace. See [ENGINE.md §8](ENGINE.md) and [BUILD-3H.md §4A](BUILD-3H.md). The card contents below still apply.
 The founder calls it a **search engine**; earlier discussion called it a **chatbot**. Both are true:
 - **Entry = one search box** that accepts a photo, a PDF, pasted text, or a link. It submits like a search.
 - **Result = an answer page** of result cards (one per claim or per bill line), each with a verdict, a quoted dated source and a next step.

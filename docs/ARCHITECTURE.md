@@ -1,5 +1,7 @@
 # Fact Checker: Architecture (v3)
 
+> ⚠️ **For the hackathon build, [ENGINE.md](ENGINE.md) and [BUILD-3H.md](BUILD-3H.md) override this file where they conflict (D-031).** Superseded here: §4–§5 orchestration (polling instead of Step Functions/WebSocket), §6.1 inputs (D-022) and auth (D-025), §6.3 LLM connective text (D-020), §6.4 layout (D-025), §8.2 retrieval (D-021, D-026, D-027), §8.4 stance checks (D-029). This file remains the post-hackathon target.
+
 > **Read [PRODUCT.md](PRODUCT.md) first** (what & why). This document is the *how*. Decisions referenced as D-xxx live in [DECISIONS.md](DECISIONS.md). Team ownership lives in [team/](team/).
 > Owners: **A** = Platform & Experience, **B** = Ingestion & Cost Funnel, **C** = Verification & Pricing.
 

@@ -4,16 +4,18 @@ This repo is built by **three people, each working with their own AI agent**. Fo
 
 ## 1. Before you write any code
 1. Read, in order:
-   1. `docs/PRODUCT.md` (what & why)
-   2. `docs/ARCHITECTURE.md` (how)
-   3. `docs/DECISIONS.md` (what's decided)
-   4. `docs/team/00-overview.md` (ownership & rules)
+   1. `docs/BUILD-3H.md` and `docs/ENGINE.md` (the hackathon build; these override ARCHITECTURE.md where they conflict, D-031)
+   2. `docs/PRODUCT.md` (what & why)
+   3. `docs/ARCHITECTURE.md` (the full design, post-hackathon)
+   4. `docs/DECISIONS.md` (what's decided)
+   5. `docs/team/00-overview.md` (ownership & rules)
 2. **Ask your human which workstream they are: A (Platform), B (Ingestion & Funnel) or C (Verification & Pricing)**, unless they've already said. Then read their brief in `docs/team/`.
 3. Make sure the team skills are installed (`skills/` → `~/.claude/skills`; see `SKILLS.md`, or run `bash install-skills.sh`).
 4. Work only inside that workstream's **owned paths** (overview §3, `.github/CODEOWNERS`). If you need a change elsewhere, stop and tell your human to coordinate with the owner.
 
 ## 2. Product rules you must never break
-- **The LLM never decides a verdict.** LLMs only extract claims, line items and evidence stance. Code verifies quotes, `backend/verify/scorer.py` decides, and charge checks are pure arithmetic.
+- **AI reads and labels; code checks every quote and decides** (D-019). LLMs only extract claims (with a verified input span, D-028) and label evidence stance. Code verifies every quote verbatim, `backend/verify/scorer.py` decides, and charge checks are pure arithmetic.
+- **No LLM-written text in answers** (D-020): templates only, plus a "How we checked" trace on every verdict (D-023).
 - **Only official primary sources count toward verdicts** (tiers T1/T1b). Fact-checkers, Wikipedia and news are context only (weight 0).
 - **Verdicts:** `TRUE | FALSE | MISLEADING | CANNOT_VERIFY` for claims; `OVERCHARGED | FAIR | CANNOT_VERIFY` for bill lines. Don't invent others.
 - **Every verdict has a quoted, dated source**; every result has a `NextStep{code, params}`.

@@ -11,6 +11,8 @@ An **"Is this true?" engine**. Submit a bill photo, a forwarded message or a You
 ## Start here
 | Doc | Purpose |
 |---|---|
+| **[docs/BUILD-3H.md](docs/BUILD-3H.md)** | **Start here for the hackathon: the 3-hour build, who does what** |
+| **[docs/ENGINE.md](docs/ENGINE.md)** | **Exactly how search and fact-checking work** |
 | [docs/PRODUCT.md](docs/PRODUCT.md) | What we're building and why |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | How it works |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | Decision log |
@@ -21,4 +23,4 @@ An **"Is this true?" engine**. Submit a bill photo, a forwarded message or a You
 | [SKILLS.md](SKILLS.md) | The team's Claude Code skill stack; run `bash install-skills.sh` |
 | [skills/](skills/) | Team skills (install to `~/.claude/skills`) |
 
-Status: design complete; implementation starts at Checkpoint 1 (foundations).
+Status: v4 hackathon plan (D-018 to D-031). Build from BUILD-3H.md; ARCHITECTURE.md is the post-hackathon target.
