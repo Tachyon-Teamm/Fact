@@ -7,12 +7,16 @@ def by_text(scores: dict):
     return lambda claim, texts: [scores[t] for t in texts]
 
 
-def test_domain_cap_keeps_at_most_two_per_domain():  # Review Focus 4
-    ps = [passage(f"p{i}", text=f"text {i}", url=f"https://pib.gov.in/{i}") for i in range(5)]
+def test_domain_cap_keeps_at_most_cap_per_domain():  # Review Focus 4
+    from backend.common.config import load
+
+    cap = load("engine")["max_per_domain"]
+    n = cap + 3
+    ps = [passage(f"p{i}", text=f"text {i}", url=f"https://pib.gov.in/{i}") for i in range(n)]
     ps.append(passage("w", text="who text", url="https://who.int/a"))
-    scores = {f"text {i}": 0.9 - i * 0.01 for i in range(5)} | {"who text": 0.5}
+    scores = {f"text {i}": 0.9 - i * 0.01 for i in range(n)} | {"who text": 0.5}
     kept, rejected = rerank("claim", ps, score_fn=by_text(scores))
-    assert [p.passage_id for p in kept] == ["p0", "p1", "w"]
+    assert [p.passage_id for p in kept] == [f"p{i}" for i in range(cap)] + ["w"]
     assert sum(r["reason"] == "domain_cap" for r in rejected) == 3
     assert kept[0].score == 0.9
 
@@ -36,9 +40,12 @@ def test_duplicates_removed_before_scoring():
 
 
 def test_top_k_cap():
-    ps = [passage(f"p{i}", text=f"t{i}", url=f"https://site{i}.gov.in/x") for i in range(12)]
+    from backend.common.config import load
+
+    k = load("engine")["rerank_keep"]
+    ps = [passage(f"p{i}", text=f"t{i}", url=f"https://site{i}.gov.in/x") for i in range(k + 4)]
     kept, rejected = rerank("claim", ps, score_fn=lambda c, t: [0.9] * len(t))
-    assert len(kept) == 8 and sum(r["reason"] == "below_top_k" for r in rejected) == 4
+    assert len(kept) == k and sum(r["reason"] == "below_top_k" for r in rejected) == 4
 
 
 def test_reranker_failure_falls_back_to_lexical():

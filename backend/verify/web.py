@@ -273,7 +273,7 @@ def search_web_free(queries: list[str], *, now: datetime) -> tuple[list[Passage]
                 except Exception as e:  # noqa: BLE001
                     log.warning("ddg search failed: %s", type(e).__name__)
                     rejected.append({"url": f"ddg:{q}", "reason": f"search_error:{type(e).__name__}"})
-            if not os.environ.get("GEMINI_API_KEY"):
+            if not os.environ.get("FC_GEMINI_SEARCH"):  # free-tier grounding quota is tiny: opt-in only
                 continue
             try:
                 urls.extend(_gemini_urls(q, http))

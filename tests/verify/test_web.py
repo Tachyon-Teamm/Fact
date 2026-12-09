@@ -139,6 +139,7 @@ def test_gemini_fallback_keeps_only_allowlisted(monkeypatch):
 
     monkeypatch.delenv("EXA_API_KEY", raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("FC_GEMINI_SEARCH", "1")
     monkeypatch.setattr(web, "_gemini_urls", lambda q, http: ["https://www.who.int/x", "https://blog.example.com/y"])
     monkeypatch.setattr(web, "_ddg_urls", lambda q, http: [])
     monkeypatch.setattr(web, "_read_page", lambda u: {"url": u, "text": "pepper does not prevent covid " * 20,
